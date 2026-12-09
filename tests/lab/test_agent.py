@@ -207,6 +207,19 @@ class RiskyActionsWaitForTheOwner(AgentTest):
         self.assertEqual(sent[0][0], "answerCallbackQuery")
 
 
+class Listening(AgentTest):
+    def test_the_connection_is_kept_open_longer_than_telegram_holds_the_request(self):
+        seen = {}
+
+        def send(method, payload, timeout=20):
+            seen[method] = (payload.get("timeout"), timeout)
+            return {"result": []}
+        Bot(token="t", owner_chat_id="111", send=send).poll_once(
+            store=self.store, cfg=self.cfg, directory=self.directory, tickets=self.tickets, wait_seconds=50)
+        held, allowed = seen["getUpdates"]
+        self.assertGreater(allowed, held)
+
+
 class StaffChangesOnTelegram(AgentTest):
     def test_the_owner_is_asked_once_and_only_the_owner_can_start_the_flow(self):
         sent, started = [], []

@@ -33,9 +33,9 @@ class Bot:
         try:
             with urllib.request.urlopen(request, timeout=timeout) as reply:
                 return json.load(reply)
-        except urllib.error.URLError as error:
+        except (urllib.error.URLError, OSError) as error:
             # Never let the token (it is part of the URL) reach a log line.
-            raise ConnectionError(f"Telegram {method} failed: {getattr(error, 'reason', error)}") from None
+            raise ConnectionError(f"Telegram {method} failed: {getattr(error, 'reason', type(error).__name__)}") from None
 
     def say(self, text: str, buttons: list[tuple[str, str]] | None = None) -> None:
         if not self.configured:
@@ -136,8 +136,11 @@ class Bot:
 
     def poll_once(self, *, store, cfg, directory, tickets, wait_seconds: int = 50) -> int:
         offset = store.value("SELECT (value #>> '{}')::bigint FROM lab.settings WHERE key = 'telegram_offset'") or 0
+        # Telegram holds this request open for up to wait_seconds, so the connection
+        # must be allowed to stay open a little longer than that.
         reply = self._send("getUpdates", {"offset": offset, "timeout": wait_seconds,
-                                          "allowed_updates": ["message", "callback_query"]})
+                                          "allowed_updates": ["message", "callback_query"]},
+                           timeout=wait_seconds + 15)
         handled = 0
         for update in reply.get("result", []):
             self.handle_update(update, store=store, cfg=cfg, directory=directory, tickets=tickets)
