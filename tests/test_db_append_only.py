@@ -102,6 +102,36 @@ class CoreTables(unittest.TestCase):
         )
         self.assertEqual(self.sql("SELECT lab.audit_first_broken_row()").stdout.strip(), "1")
 
+    def test_4x_writers_at_once_keep_the_chain_in_order(self):
+        """Runs after the tamper test, so it uses its own check from the first new row."""
+        before = int(self.sql("SELECT max(id) FROM lab.audit_log").stdout)
+        writers = [
+            subprocess.Popen(
+                ["docker", "exec", "-i", self.name, "psql", "-U", "postgres", "-qtA",
+                 "-v", "ON_ERROR_STOP=1", "-c", "SET ROLE lab_app", "-c", AUDIT_ROW,
+                 "-c", AUDIT_ROW, "-c", AUDIT_ROW],
+                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            )
+            for _ in range(12)
+        ]
+        for writer in writers:
+            self.assertEqual(writer.wait(), 0, writer.stderr.read())
+        broken = self.sql(
+            f"""SELECT count(*) FROM (
+                    SELECT id, prev_hash, lag(row_hash) OVER (ORDER BY id) AS expected
+                    FROM lab.audit_log) c
+                WHERE id > {before} AND prev_hash IS DISTINCT FROM expected"""
+        ).stdout.strip()
+        self.assertEqual(broken, "0")
+        self.assertEqual(
+            self.sql(f"SELECT count(*) FROM lab.audit_log WHERE id > {before}").stdout.strip(), "36"
+        )
+
+    def test_4y_writer_cannot_choose_the_row_number(self):
+        self.sql(AUDIT_ROW.replace("(requested_by,", "(id, requested_by,").replace("VALUES (", "VALUES (1, "),
+                 role="lab_app")
+        self.assertEqual(self.sql("SELECT count(*) FROM lab.audit_log WHERE id = 1").stdout.strip(), "1")
+
     def test_5_feed_role_sees_public_data_only(self):
         self.sql(
             """INSERT INTO lab.events (kind, actor, subject, public_data, private_data)

@@ -43,8 +43,12 @@ CREATE VIEW lab.public_events AS
 -- an edit. Each row carries a hash of itself plus the previous row's hash, so
 -- a removed or altered row breaks the chain and lab.audit_chain_ok() shows it.
 -- ---------------------------------------------------------------------------
+CREATE SEQUENCE lab.audit_log_id_seq;
+
 CREATE TABLE lab.audit_log (
-    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- Set by the trigger below while it holds the lock, so id order is always
+    -- chain order. A value supplied by the writer is ignored.
+    id           bigint PRIMARY KEY,
     at           timestamptz NOT NULL DEFAULT now(),
     requested_by text NOT NULL,          -- who asked: persona id, 'owner', 'schedule'
     actor        text NOT NULL,          -- who acted: 'it-agent', 'owner', 'n8n'
@@ -78,10 +82,13 @@ LANGUAGE sql IMMUTABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION lab.audit_chain() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, lab AS $$
 BEGIN
     -- One writer at a time, so the chain has a single order.
+    -- The id is taken under the same lock: two writers at once can never end
+    -- up with ids in a different order from their place in the chain.
     PERFORM pg_advisory_xact_lock(hashtext('lab.audit_log'));
+    NEW.id := nextval('lab.audit_log_id_seq');
     SELECT row_hash INTO NEW.prev_hash FROM lab.audit_log ORDER BY id DESC LIMIT 1;
     NEW.row_hash := encode(sha256(convert_to(lab.audit_row_text(NEW), 'UTF8')), 'hex');
     RETURN NEW;
@@ -90,6 +97,9 @@ END $$;
 CREATE TRIGGER audit_chain BEFORE INSERT ON lab.audit_log
     FOR EACH ROW EXECUTE FUNCTION lab.audit_chain();
 
+-- Limit of this check: someone with full control of the database could rewrite
+-- every hash after an edit. The backup step therefore stores the newest
+-- row_hash outside the database, and the restore test compares against it.
 -- Returns the id of the first broken row, or NULL when the whole chain is intact.
 CREATE OR REPLACE FUNCTION lab.audit_first_broken_row() RETURNS bigint
 LANGUAGE sql STABLE AS $$
