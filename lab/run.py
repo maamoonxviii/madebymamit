@@ -186,8 +186,8 @@ def main(argv: list[str]) -> int:
         from .flows import Flows
         from .odoo import Odoo
 
-        odoo = Odoo(os.environ.get("ODOO_URL", "http://odoo:8069"), "madebymam", "admin",
-                    os.environ["ODOO_ADMIN_PASSWORD"])
+        odoo = Odoo(os.environ.get("ODOO_URL", "http://odoo:8069"), "madebymam",
+                    os.environ.get("ODOO_USER", "lab-integration"), os.environ["ODOO_PASSWORD"])
         import threading
         lock = threading.Lock()
 

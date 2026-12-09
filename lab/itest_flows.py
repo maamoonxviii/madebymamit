@@ -12,7 +12,7 @@ import sys
 
 from . import staff
 from .odoo import Odoo
-from .run import glpi_as, save_glpi_users, start_flow
+from .run import directory_for, glpi_as, save_glpi_users, start_flow
 from .store import connect_from_env
 
 
@@ -24,6 +24,8 @@ def main() -> int:
     admin = glpi_as("GLPI_ADMIN")
     save_glpi_users(store, admin, people)
     odoo = Odoo(os.environ.get("ODOO_URL", "http://odoo:8069"), "madebymam", "admin", os.environ["ODOO_ADMIN_PASSWORD"])
+    directory = directory_for(store)
+    print(f"directory in use: {directory.kind}")
     username = "itest." + "".join(random.choices(string.ascii_lowercase, k=8))
     store.run(
         """INSERT INTO lab.staff (username, full_name, role, department, manager, it_skill, habits, status)
@@ -47,8 +49,9 @@ def main() -> int:
     try:
         ok, message = start_flow(store, "onboarding", username, approved_by="owner")
         check("n8n ran the onboarding flow to the end", ok, message)
-        account = store.one("SELECT * FROM lab.dir_users WHERE username = %s", (username,))
-        check("the account exists with the department's group", bool(account) and account["groups"] == ["Salj-Delat"])
+        account = directory.get(username)
+        check("the account exists, enabled, with the department's shared-folder group",
+              bool(account) and account["enabled"] and "Salj-Delat" in account["groups"], str(account))
         user = odoo.find_user(username)
         check("the Odoo user exists and is active", bool(user) and user["active"])
         check("one computer is registered to the person in GLPI", len(computers()) == 1)
@@ -69,8 +72,9 @@ def main() -> int:
 
         ok, message = start_flow(store, "offboarding", username, approved_by="owner")
         check("n8n ran the offboarding flow to the end", ok, message)
-        account = store.one("SELECT * FROM lab.dir_users WHERE username = %s", (username,))
-        check("the account is disabled and in no groups", not account["enabled"] and account["groups"] == [])
+        account = directory.get(username)
+        check("the account is shut out and in no groups", bool(account) and not account["enabled"] and account["groups"] == [],
+              str(account))
         check("the Odoo user is archived", not odoo.find_user(username)["active"])
         check("the computer is no longer registered to the person", len(computers()) == 0)
         closing = [t for t in tickets_about() if t["name"].startswith("Avslut")]
@@ -89,6 +93,11 @@ def main() -> int:
         glpi_user = admin.user_id(username)
         if glpi_user:
             admin._request("DELETE", f"/User/{glpi_user}", query={"force_purge": 1})
+        if directory.kind == "active-directory":
+            try:
+                directory._c().delete(directory._dn(username))
+            except Exception as error:
+                print(f"note: the domain test account {username} could not be removed: {str(error)[:120]}")
         found = odoo.find_user(username)
         if found:
             try:
@@ -98,6 +107,8 @@ def main() -> int:
     admin._users = {}
     check("the test's tickets, computer and GLPI user are removed",
           not tickets_about() and admin.user_id(username) is None)
+    if directory.kind == "active-directory":
+        check("the domain test account is removed", directory.get(username) is None)
     return 1 if failed else 0
 
 

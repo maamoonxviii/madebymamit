@@ -274,7 +274,9 @@ services:
       <<: *lab-env
       GLPI_ADMIN_USER: glpi
       GLPI_ADMIN_PASSWORD: ${GLPI_ADMIN_PASSWORD:?set in .env}
-      ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:?set in .env}
+      # Odoo is reached with a login that may manage users and nothing else.
+      ODOO_USER: lab-integration
+      ODOO_PASSWORD: ${ODOO_INTEGRATION_PASSWORD:?set in .env}
       FLOW_APPROVAL_KEY: ${FLOW_APPROVAL_KEY:?set in .env}
       AD_USER: svc-itagent@corp.madebymam.com
       AD_SERVICE_ACCOUNT_PASSWORD: ${AD_SERVICE_ACCOUNT_PASSWORD:-}

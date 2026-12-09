@@ -22,8 +22,9 @@ docker compose stop lab-gateway >/dev/null 2>&1
 docker compose run -d --no-deps --use-aliases --name company-lab-gw-itest \
     -e LAB_DB_NAME=lab_itest lab-gateway gateway >/dev/null
 sleep 5
-export GLPI_ADMIN_PASSWORD ODOO_ADMIN_PASSWORD FLOW_APPROVAL_KEY
+export GLPI_ADMIN_PASSWORD ODOO_ADMIN_PASSWORD FLOW_APPROVAL_KEY AD_SERVICE_ACCOUNT_PASSWORD
 docker compose run --rm -T --no-deps --entrypoint python \
     -e LAB_DB_NAME=lab_itest -e GLPI_ADMIN_USER=glpi -e GLPI_ADMIN_PASSWORD \
     -e ODOO_ADMIN_PASSWORD -e FLOW_APPROVAL_KEY \
+    -e AD_USER=svc-itagent@corp.madebymam.com -e AD_SERVICE_ACCOUNT_PASSWORD \
     lab-approver -m lab.itest_flows
