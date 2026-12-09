@@ -108,6 +108,7 @@ corp.madebymam.com
     │   ├── Kundtjanst
     │   └── Ledning
     ├── Grupper
+    ├── Grupper-Skyddade
     ├── Datorer
     ├── Tjanstekonton
     └── Avslutade
@@ -128,8 +129,11 @@ Create these in the `Grupper` OU (right-click > New > Group).
       `Roll-Ekonomi`, `Roll-Salj`, `Roll-Lager`, `Roll-Inkop`, `Roll-Kundtjanst`, `Roll-Ledning`.
 - [ ] **Resource groups**, scope Domain local, type Security:
       `Ekonomi-Delat`, `Salj-Delat`, `Lager-Delat`, `Inkop-Delat`, `Kundtjanst-Delat`,
-      `Ledning-Delat`, `Skrivare-Plan1`, `Skrivare-Lager`, `CRM-Anvandare`,
-      `Handdator-Anvandare`, `Ekonomi-Lon`, `Ledning-Konfidentiellt`, `IT-Admin`.
+      `Ledning-Delat`, `Skrivare-Plan1`, `Skrivare-Lager`, `CRM-Anvandare`, `Handdator-Anvandare`.
+- [ ] **Sensitive groups**, created in the `Grupper-Skyddade` OU instead:
+      `Ekonomi-Lon`, `Ledning-Konfidentiellt`, `IT-Admin`.
+      *Why a separate OU:* the IT agent's account is given rights on `Grupper` only, so
+      Windows itself stops it from changing these three, whatever the agent's own rules say.
 - [ ] **Put each role group inside its department's shared-folder group**, for
       example `Roll-Ekonomi` as a member of `Ekonomi-Delat`.
 
@@ -192,8 +196,10 @@ Create both in the `Tjanstekonton` OU, with long random passwords, "Password nev
   - [ ] On `Anvandare`: "Reset user passwords and force password change at next logon".
   - [ ] On `Anvandare`: custom task > only User objects > "Read lockoutTime" and "Write lockoutTime".
         *Why:* unlocking an account is exactly "set lockoutTime to 0".
-  - [ ] On `Anvandare` and `Avslutade`: "Create, delete, and manage user accounts"
-        (needed for onboarding and offboarding).
+  - [ ] On `Anvandare` and `Avslutade`: custom task > only User objects > "Create" and "Delete"
+        (what onboarding, and moving a leaver to `Avslutade`, need). Do **not** give Full control.
+  - [ ] On `Anvandare`: custom task > only User objects > write `userAccountControl`
+        (to disable an account) and the name and department attributes.
   - [ ] On `Grupper`: "Modify the membership of a group".
 - [ ] Make sure `svc-itagent` is **not** a member of Domain Admins or any admin group.
 

@@ -9,6 +9,9 @@ $agentGroups = (Get-ADPrincipalGroupMembership svc-itagent).Name
     netbios         = (Get-ADDomain).NetBIOSName
     ous             = @(Get-ADOrganizationalUnit -Filter * -SearchBase $root | Sort-Object DistinguishedName | ForEach-Object { $_.DistinguishedName -replace ",$root$", '' })
     groups          = @(Get-ADGroup -Filter * -SearchBase "OU=Grupper,$root" | Sort-Object Name | ForEach-Object Name)
+    protected_groups = @(Get-ADGroup -Filter * -SearchBase "OU=Grupper-Skyddade,$root" | Sort-Object Name | ForEach-Object Name)
+    agent_rights_on_protected = @((Get-Acl "AD:OU=Grupper-Skyddade,$root").Access | Where-Object { $_.IdentityReference -like '*svc-itagent*' } | ForEach-Object { $_.ActiveDirectoryRights.ToString() })
+    agent_full_control_anywhere = [bool]('Anvandare', 'Avslutade', 'Grupper' | ForEach-Object { (Get-Acl "AD:OU=$_,$root").Access } | Where-Object { $_.IdentityReference -like '*svc-itagent*' -and $_.ActiveDirectoryRights -match 'GenericAll|WriteDacl|WriteOwner' })
     staff           = @(Get-ADUser -Filter * -SearchBase "OU=Anvandare,$root" -Properties Department | Sort-Object SamAccountName | ForEach-Object { "$($_.SamAccountName)|$($_.Department)|$($_.Enabled)" })
     nested          = @(Get-ADGroupMember 'Ekonomi-Delat' | ForEach-Object Name)
     min_length      = $policy.MinPasswordLength

@@ -24,14 +24,14 @@ function Ensure-OU($name, $path) {
     }
 }
 Ensure-OU 'Madebymam' $domain
-'Anvandare', 'Grupper', 'Datorer', 'Tjanstekonton', 'Avslutade' | ForEach-Object { Ensure-OU $_ $root }
+'Anvandare', 'Grupper', 'Grupper-Skyddade', 'Datorer', 'Tjanstekonton', 'Avslutade' | ForEach-Object { Ensure-OU $_ $root }
 $departments | ForEach-Object { Ensure-OU $_ "OU=Anvandare,$root" }
 
 # --- Groups: people go in role groups, role groups go in resource groups, -------
 # --- and permissions are given only to resource groups (AGDLP). ------------------
-function Ensure-Group($name, $scope, $description) {
+function Ensure-Group($name, $scope, $description, $ou = 'Grupper') {
     if (-not (Get-ADGroup -Filter "Name -eq '$name'")) {
-        New-ADGroup -Name $name -GroupScope $scope -GroupCategory Security -Path "OU=Grupper,$root" -Description $description
+        New-ADGroup -Name $name -GroupScope $scope -GroupCategory Security -Path "OU=$ou,$root" -Description $description
     }
 }
 foreach ($d in $departments) {
@@ -41,8 +41,10 @@ foreach ($d in $departments) {
 }
 'Skrivare-Plan1', 'Skrivare-Lager', 'CRM-Anvandare', 'Handdator-Anvandare' |
     ForEach-Object { Ensure-Group $_ DomainLocal 'Resursgrupp som IT-agenten får dela ut till rätt avdelning' }
+# Sensitive groups live in their own OU, where the IT agent's account has no
+# rights at all. Even a bug in the agent's own rules could not add anyone here.
 'Ekonomi-Lon', 'Ledning-Konfidentiellt', 'IT-Admin' |
-    ForEach-Object { Ensure-Group $_ DomainLocal 'Känslig grupp. Delas aldrig ut av IT-agenten' }
+    ForEach-Object { Ensure-Group $_ DomainLocal 'Känslig grupp. IT-agentens konto kan inte ändra den' 'Grupper-Skyddade' }
 
 # --- The fictional staff -----------------------------------------------------------
 $staff = Get-Content C:\lab\staff.json -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -109,13 +111,18 @@ dsacls $users /I:S /G "${agent}:CA;Reset Password;user" | Out-Null
 dsacls $users /I:S /G "${agent}:RPWP;pwdLastSet;user" | Out-Null
 # Unlocking an account is exactly "set lockoutTime to 0".
 dsacls $users /I:S /G "${agent}:RPWP;lockoutTime;user" | Out-Null
-# Onboarding and offboarding: create, disable and move user accounts in these two OUs only.
+# Onboarding and offboarding: create user accounts under Anvandare, and move
+# leavers to Avslutade. Create and delete-child are what a move needs; there is
+# no full control, and no right to change permissions or ownership.
 foreach ($ou in $users, $left) {
     dsacls $ou /I:T /G "${agent}:CCDC;user" | Out-Null
-    dsacls $ou /I:S /G "${agent}:GA;;user" | Out-Null
 }
-# Change who is a member of the groups in the Grupper OU.
+# The only attributes it may write on existing accounts: the ones onboarding
+# sets, and the switch that disables an account.
+foreach ($attribute in 'userAccountControl', 'displayName', 'givenName', 'sn', 'department', 'company', 'userPrincipalName') {
+    dsacls $users /I:S /G "${agent}:WP;$attribute;user" | Out-Null
+}
+# Change who is a member of the groups in the Grupper OU. Grupper-Skyddade is not delegated.
 dsacls $groups /I:S /G "${agent}:RPWP;member;group" | Out-Null
 
-# --- LDAP only from the tunnel and from this server itself is opened in 04 ------------------
 'structure done'
