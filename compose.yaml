@@ -1,0 +1,186 @@
+# Company Lab containers. Runs on the VPS under /opt/company-lab.
+#
+# Rule: nothing here listens on a public address. Every published port is
+# bound to 127.0.0.1 and is reached through an SSH tunnel. tests/test_compose.py
+# fails if that is ever not true.
+name: company-lab
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # One PostgreSQL server holds four separate databases, each with its own
+  # user: lab (events, audit log, spending), keycloak, odoo, n8n.
+  postgres:
+    <<: *common
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      LAB_DB_PASSWORD: ${LAB_DB_PASSWORD:?set in .env}
+      LAB_FEED_DB_PASSWORD: ${LAB_FEED_DB_PASSWORD:?set in .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
+      ODOO_DB_PASSWORD: ${ODOO_DB_PASSWORD:?set in .env}
+      N8N_DB_PASSWORD: ${N8N_DB_PASSWORD:?set in .env}
+      TZ: Europe/Stockholm
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./deploy/postgres/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - ./db:/lab-schema:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lab"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 512m
+
+  keycloak:
+    <<: *common
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: lab-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
+      # Browsers reach Keycloak through the SSH tunnel on this address; the
+      # other containers talk to it directly as http://keycloak:8080.
+      KC_HOSTNAME: http://localhost:19080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=60"
+      TZ: Europe/Stockholm
+    ports: ["127.0.0.1:19080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      # The image has no curl; ask the management port with bash alone.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+    mem_limit: 1g
+
+  glpi-db:
+    <<: *common
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${GLPI_DB_ROOT_PASSWORD:?set in .env}
+      MARIADB_DATABASE: glpi
+      MARIADB_USER: glpi
+      MARIADB_PASSWORD: ${GLPI_DB_PASSWORD:?set in .env}
+      TZ: Europe/Stockholm
+    command: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF"]
+    volumes:
+      - glpi-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 384m
+
+  glpi:
+    <<: *common
+    image: glpi/glpi:12.0.3
+    environment:
+      GLPI_DB_HOST: glpi-db
+      GLPI_DB_PORT: "3306"
+      GLPI_DB_NAME: glpi
+      GLPI_DB_USER: glpi
+      GLPI_DB_PASSWORD: ${GLPI_DB_PASSWORD:?set in .env}
+      TZ: Europe/Stockholm
+    volumes:
+      - glpi:/var/glpi
+    ports: ["127.0.0.1:19081:80"]
+    depends_on:
+      glpi-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://127.0.0.1/\") === false ? 1 : 0);'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 120s
+    mem_limit: 512m
+
+  odoo:
+    <<: *common
+    build: ./deploy/odoo
+    image: company-lab-odoo:20.0
+    environment:
+      HOST: postgres
+      USER: odoo
+      PASSWORD: ${ODOO_DB_PASSWORD:?set in .env}
+      TZ: Europe/Stockholm
+    command:
+      - odoo
+      - --database=madebymam
+      - --db-filter=^madebymam$
+      - --no-database-list
+      - --workers=0
+      - --proxy-mode
+      - --limit-memory-soft=700000000
+      - --limit-memory-hard=900000000
+    volumes:
+      - odoo:/var/lib/odoo
+      - ./addons:/mnt/extra-addons:ro
+    ports: ["127.0.0.1:19069:8069"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8069/web/health', timeout=5)\""]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    mem_limit: 1g
+
+  n8n:
+    <<: *common
+    image: n8nio/n8n:2.42.3
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD:?set in .env}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set in .env}
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://n8n:5678/
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      GENERIC_TIMEZONE: Europe/Stockholm
+      TZ: Europe/Stockholm
+    volumes:
+      - n8n:/home/node/.n8n
+    ports: ["127.0.0.1:19678:5678"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    mem_limit: 768m
+
+volumes:
+  postgres:
+  glpi-db:
+  glpi:
+  odoo:
+  n8n:

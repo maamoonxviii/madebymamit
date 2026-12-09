@@ -7,7 +7,7 @@ Status is updated only when the test has actually been run.
 |---|------|------|--------|
 | 1 | Secrets scan | A commit containing a key is refused, and the key is not printed. A clean commit goes through. | Passed 2026-12-09 (`tests/test_secret_scan.py`) |
 | 2a | Audit log, events, model spending tables | UPDATE, DELETE and TRUNCATE are refused for the app role and for the database owner. A refused action cannot be recorded as run. An edited audit row is detected by the hash chain. The feed role can read public event data and nothing else. Today's spending adds up by Swedish calendar day. | Passed 2026-12-09 (`tests/test_db_append_only.py`) |
-| 2b | Compose base on the VPS | A clean checkout starts Keycloak, GLPI, Odoo with Orderkoll, n8n and the databases with every health check green. None of them listens on a public port. | Not built |
+| 2b | Compose base on the VPS | A fresh copy starts Keycloak, GLPI, Odoo with Orderkoll, n8n and the databases with every health check green. None of them listens on a public port. No default login still works. | Passed 2026-12-09 on the VPS (`tools/check_base.sh`, 15 checks; `tests/test_compose.py`) |
 | 3 | Windows Server and Active Directory (done by hand) | A read-only check script lists the expected OUs and groups. An Ekonomi user cannot open the Sälj share. From inside the VM, nothing on the home network answers. | Not built |
 | 4 | Single sign-on | An AD user logs in to GLPI (SAML) and Odoo (OIDC) with the AD password. A disabled AD user is refused. | Not built |
 | 5 | Onboarding and offboarding | One new-hire record gives an AD account, group memberships, an Odoo user, a GLPI asset and a closed welcome ticket. Running it twice makes no duplicates. Offboarding reverses it and leaves a log. | Not built |

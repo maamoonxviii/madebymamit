@@ -29,17 +29,47 @@ and whether that test has passed. Only parts marked "Passed" exist.
 
 | Path | What |
 |------|------|
-| `config/lab.toml` | Settings: company, model names, daily cap, sessions. No secrets. |
+| `config/lab.toml` | Settings: company, model names, spending caps, schedule. No secrets. |
 | `.env.example` | The secrets that `.env` must hold. `.env` is never committed. |
+| `compose.yaml` | The containers: PostgreSQL, Keycloak, GLPI with MariaDB, Odoo, n8n. |
+| `deploy/` | Database start-up script and the Odoo image. |
 | `db/001_core.sql` | Events, audit log and model spending tables, all append-only. |
-| `tools/secret_scan.py` | Pre-commit secret scan. |
+| `tools/` | Secret scan, password generation, default-login hardening, base check. |
 | `tests/` | Tests. |
-| `docs/acceptance/` | Acceptance tests in plain words. |
+| `docs/acceptance/` | Acceptance tests in plain words, with status. |
 
-## Use
+## Where it runs
+
+On the VPS in `/opt/company-lab`. Every service listens on `127.0.0.1` only.
+To open one in a browser, tunnel through SSH from your own computer, for example:
+
+```
+ssh -L 19080:127.0.0.1:19080 -L 19081:127.0.0.1:19081 -L 19069:127.0.0.1:19069 -L 19678:127.0.0.1:19678 vps
+```
+
+| System | Address through the tunnel | Login |
+|--------|---------------------------|-------|
+| Keycloak | http://localhost:19080 | `lab-admin`, password `KEYCLOAK_ADMIN_PASSWORD` in `.env` |
+| GLPI | http://localhost:19081 | `glpi`, password `GLPI_ADMIN_PASSWORD` in `.env` |
+| Odoo | http://localhost:19069 | `admin`, password `ODOO_ADMIN_PASSWORD` in `.env` |
+| n8n | http://localhost:19678 | you create the owner account at first visit |
+
+## First start on a new machine
+
+```
+sh tools/make_env.sh                      # generate the passwords into .env
+# copy the orderkoll_core module into ./addons/
+docker compose up -d postgres glpi-db
+docker compose run --rm odoo odoo -d madebymam -i base,sale_management,orderkoll_core --stop-after-init --load-language=sv_SE
+docker compose up -d
+sh tools/harden_defaults.sh               # replace the default Odoo and GLPI logins
+sh tools/check_base.sh                    # must end with exit code 0
+```
+
+## Development
 
 ```
 make hooks   # once per clone: switch on the secret scan
-make test    # run the tests (the database tests need Docker)
+make test    # run the tests (they need Docker)
 make scan    # scan every tracked file for secrets
 ```
