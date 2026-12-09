@@ -116,12 +116,33 @@ class Limits(VisitorTest):
 
     def test_the_visitors_own_daily_budget_stops_it(self):
         spent = float(self.store.value(
-            """SELECT coalesce(sum(cost_usd), 0) FROM lab.visitor_tickets
-               WHERE (at AT TIME ZONE 'Europe/Stockholm')::date = (now() AT TIME ZONE 'Europe/Stockholm')::date"""))
+            """SELECT coalesce(sum(cost_usd), 0) FROM lab.model_calls WHERE caller = 'it-agent-visitor'
+               AND (at AT TIME ZONE 'Europe/Stockholm')::date = (now() AT TIME ZONE 'Europe/Stockholm')::date"""))
         cfg = {**self.cfg, "visitor_tickets": {**self.cfg["visitor_tickets"], "daily_budget_usd": spent, "per_day_total": 10_000}}
         reply = self.sandbox(cfg=cfg).handle(self.TEXT, *self.who())
         self.assertEqual(reply["reason"], "budget")
         self.assertEqual(self.model.calls, [])
+
+    def test_requests_at_the_same_instant_cannot_slip_under_a_limit(self):
+        import threading
+        sandbox = self.sandbox()
+        session, address = self.who()
+        results = []
+        threads = [threading.Thread(target=lambda: results.append(sandbox.handle(self.TEXT, session, address).get("reason", "handled")))
+                   for _ in range(6)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(sorted(results), ["handled", "handled"] + ["session_limit"] * 4)
+
+    def test_a_ticket_the_model_fails_on_still_counts_towards_the_budget(self):
+        from lab.llm import ModelProblem
+        before = float(self.store.value("SELECT coalesce(sum(cost_usd), 0) FROM lab.model_calls WHERE caller = 'it-agent-visitor'"))
+        reply = self.sandbox(lambda **_: ModelProblem("cut off")).handle(self.TEXT, *self.who())
+        self.assertEqual(reply["outcome"], "model_problem")
+        after = float(self.store.value("SELECT coalesce(sum(cost_usd), 0) FROM lab.model_calls WHERE caller = 'it-agent-visitor'"))
+        self.assertGreater(after, before)
 
     def test_no_address_is_stored_only_a_hash_that_changes_daily(self):
         from datetime import datetime, timedelta, timezone

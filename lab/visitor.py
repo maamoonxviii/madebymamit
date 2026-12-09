@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -76,6 +77,12 @@ def turn_away_reason(text: str, settings: dict) -> str | None:
     return None
 
 
+# One visitor ticket at a time. The limits are checked, the model is called and
+# the result is recorded while holding this lock, so two requests arriving at
+# the same instant cannot both slip under a limit.
+ONE_AT_A_TIME = threading.Lock()
+
+
 class Sandbox:
     def __init__(self, *, store, cfg, model, people: list[dict], now=None):
         self.store, self.cfg, self.model, self.people = store, cfg, model, people
@@ -91,21 +98,28 @@ class Sandbox:
         counts = self.store.one(
             f"""SELECT count(*) FILTER (WHERE session_hash = %s AND used_model) AS session,
                        count(*) FILTER (WHERE address_hash = %s) AS address,
-                       count(*) FILTER (WHERE used_model) AS day,
-                       coalesce(sum(cost_usd), 0) AS spent
+                       count(*) FILTER (WHERE used_model) AS day
                 FROM lab.visitor_tickets WHERE {today}""", (session_hash, address_hash))
+        # The budget counts what the model calls really cost, whatever became of the ticket.
+        spent = self.store.value(
+            f"SELECT coalesce(sum(cost_usd), 0) FROM lab.model_calls WHERE caller = %s AND {today}",
+            (policy.VISITOR_ACTOR,))
         if counts["session"] >= self.settings["per_session"]:
             return "session_limit"
         if counts["address"] >= self.settings["per_address_per_day"]:
             return "address_limit"
         if counts["day"] >= self.settings["per_day_total"]:
             return "day_limit"
-        if float(counts["spent"]) >= self.settings["daily_budget_usd"]:
+        if float(spent) >= self.settings["daily_budget_usd"]:
             return "budget"
         return None
 
     def handle(self, text: str, session: str, address: str, swedish: bool = False) -> dict:
         """Handle one visitor ticket. Returns what to show the visitor."""
+        with ONE_AT_A_TIME:
+            return self._handle(text, session, address, swedish)
+
+    def _handle(self, text: str, session: str, address: str, swedish: bool) -> dict:
         language = 1 if swedish else 0
         session_hash = hashlib.sha256(f"session|{session}".encode()).hexdigest()[:32]
         address_hash = self._address_hash(address)
@@ -138,6 +152,10 @@ class Sandbox:
             outcome = agent.handle(ticket)
         except BudgetReached:
             return {"ok": False, "reason": "budget", "message": TURNED_AWAY["budget"][language]}
+        except Exception:
+            # The attempt still counts against the limits, whatever went wrong.
+            record("error", used_model=True)
+            raise
         record(outcome.outcome, used_model=True, cost=outcome.cost_usd)
         self.store.event("visitor.ticket", "visitor", None,
                          public={"outcome": outcome.outcome, "category": outcome.category})
