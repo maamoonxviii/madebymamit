@@ -76,6 +76,11 @@ Detta ska stå här så länge det gäller:
   domänansluten dator och står kvar som övning i checklistan.
 - **Windows-servern är långsam.** Värddatorn jojo2 har en mekanisk hårddisk.
   Varje omstart tar flera minuter.
+- **Domänkontrollanten säkerhetskopieras inte.** Säkerhetskopian på VPS:en
+  omfattar inte den virtuella maskinen på jojo2. Servern kan byggas om med
+  skripten i `deploy/jojo2/windows/`, men då får alla konton nya lösenord.
+- **Onboardingflödet i GLPI använder administratörskontot.** Odoo har fått ett
+  eget, smalare konto; GLPI har det inte ännu.
 - **Säkerhetskopian ligger på samma disk som labbet.** En kopia på annan plats saknas.
 - **Publika datafiler skrivs men publiceras inte.** Webbplatsen läser dem först i steg 2.
 
@@ -91,7 +96,8 @@ Detta ska stå här så länge det gäller:
 | `lab-approver`, `lab-monitor` | Telegram (`@cccidk_bot`) | HTTPS utåt | Godkännanden och larm |
 | `lab-approver` | n8n | Webhook inom Docker-nätverket | Starta godkänt flöde |
 | n8n | `lab-gateway` | HTTP inom Docker-nätverket, signerad körningsnyckel | Utföra ett steg i taget |
-| `lab-gateway` | Odoo, GLPI, katalogen | XML-RPC, REST-API | Skapa/arkivera användare, registrera utrustning |
+| `lab-gateway` | Odoo | XML-RPC, kontot `lab-integration` (får hantera användare, är inte systemadministratör) | Skapa och arkivera användare |
+| `lab-gateway` | GLPI | REST-API, administratörskontot | Skapa användare, registrera utrustning, välkomstärende |
 | `lab-feed` | Fil på disk | Endast läsrätt i databasen | Publika data, envägs |
 | Keycloak | Active Directory | LDAPS genom tunneln, kontot `svc-keycloak` (endast läsning) | Kontrollera lösenord och läsa in personal |
 | Odoo | Keycloak | OpenID Connect (Odoos inbyggda OAuth-modul, implicit flöde) | Inloggning med företagskontot |

@@ -22,19 +22,13 @@ people, companies or personal data are in it.
 
 ## Status
 
-Stage 1 is built as far as it can be without three things only the owner can provide:
-the hand-built Windows Server, a model API key, and a Telegram bot.
+Everything in stage 1 is built and has passed its test except the last line:
+the company must run unattended for 72 hours with at least 30 tickets. That
+run starts when the office opens on 2026-12-10.
+
 `docs/acceptance/stage1.md` lists every part, its test, and exactly what has and
-has not been proven. `docs/01-systemkarta-och-forvaltningsplan.md` describes what runs.
-
-What the owner needs to do, in order:
-
-1. **Claim the n8n owner account**: open http://localhost:19678 through the SSH tunnel below.
-2. **Model key**: create an API key in the Claude Console (linked to the Max plan's API credit)
-   and put it in `/opt/company-lab/.env` as `ANTHROPIC_API_KEY`. Then `docker compose up -d`.
-3. **Telegram**: create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_CHAT_ID`
-   in `.env`, then `docker compose up -d`.
-4. **Windows Server**: follow `docs/checklists/windows-server-ad.md`.
+has not been proven. `docs/01-systemkarta-och-forvaltningsplan.md` describes what
+runs, and has a section on what is not finished.
 
 ## Layout
 
@@ -96,6 +90,10 @@ docker compose run --rm lab-agent eval claude-sonnet-5-5   # the same on another
 docker compose run --rm lab-agent report           # last week's report
 docker compose run --rm lab-approver onboard fornamn.efternamn
 sh tools/backup.sh && sh tools/restore_test.sh
+sh tools/preflight.sh                              # the real pipeline once: model, GLPI, Active Directory
+python3 tools/sso_check.py                         # sign-on: Keycloak against Active Directory
+python3 tools/sso_odoo.py check && python3 tools/sso_glpi.py check
+sh tools/flows_itest.sh                            # onboarding and offboarding end to end
 ```
 
 ## Development

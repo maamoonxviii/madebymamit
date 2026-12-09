@@ -50,7 +50,8 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 |---|---|---|---|---|---|
 | Den virtuella maskinen tas över och används för att nå hemnätverket | 1 | 3 | 3 | Eget nätverk; brandväggsregler på värden blockerar alla privata adresser; testas med `test_walls.sh` | Låg. Kräver ett fel i virtualiseringsprogramvaran |
 | Tjänstekontot för IT-agenten missbrukas | 2 | 3 | 6 | Delegerade rättigheter på två OU, inte medlem i någon admingrupp | Låg |
-| Utvärderingslicensen går ut | 3 | 1 | 3 | Påminnelse var 180:e dag i förvaltningsplanen | Låg |
+| Utvärderingslicensen går ut | 3 | 1 | 3 | Påminnelse var 180:e dag i förvaltningsplanen. 180 dagar kvar 2026-12-09 | Låg |
+| Domänkontrollanten går förlorad (disken på jojo2 är gammal och mekanisk) | 2 | 2 | 4 | **Ingen säkerhetskopia.** Servern kan byggas om med skript på några timmar | Medel |
 | IT-agentens konto kan byta visningsnamn på anställdas konton | 2 | 1 | 2 | Rättigheten krävs för att flytta en avslutad till `Avslutade`. Inloggningsnamn kan inte ändras. **Accepterad risk**; granskning av namnbyten är inte påslagen | Låg |
 | Tunneln ger VPS:en åtkomst till domänkontrollanten | 2 | 3 | 6 | Bara VPS:ens tunneladress släpps igenom; DC01 når ingenting på VPS:en (provat); tjänstekontona har smala rättigheter | Medel. Den som tar över VPS:en når LDAP på DC01 |
 | Servern är byggd med skript och inte för hand | 3 | 1 | 3 | Skripten är kommenterade steg för steg; checklistan finns kvar som studiematerial | Låg |
@@ -78,7 +79,7 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | Risk | S | K | R | Åtgärd | Kvar |
 |---|---|---|---|---|---|
 | Standardinloggningen admin/admin ligger kvar | 3 | 3 | 9 | Bytt; kontrolleras av `check_base.sh` | Låg |
-| Integrationen använder administratörskontot | 2 | 2 | 4 | **Ingen åtgärd ännu.** Eget integrationskonto med smalare rättigheter bör skapas | Medel |
+| Integrationen använder administratörskontot | 2 | 2 | 4 | Eget konto `lab-integration` som får hantera användare men inte är systemadministratör (`tools/odoo_integration.py`) | Låg |
 | En arkiverad användare aktiveras igen av misstag | 2 | 3 | 6 | Onboardingflödet vägrar och lämnar till IT-ansvarig; testat | Låg |
 | XML-RPC-gränssnittet tas bort i en kommande version | 2 | 1 | 2 | Byte till JSON-2 med API-nyckel planeras | Låg |
 | Odoos inbyggda OAuth-modul använder implicit flöde: åtkomstbeviset passerar webbläsarens adressfält och Odoos logg | 2 | 2 | 4 | Beviset gäller i 5 minuter. Byte till auktoriseringskod när OCA-modulen `auth_oidc` finns för Odoo 20 | Medel |
@@ -118,7 +119,8 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 |---|---|---|
 | 1 | Skapa ägarkontot i n8n | 6 |
 | 2 | Ordna en kopia av säkerhetskopian på annan plats | 3 |
-| 3 | Eget integrationskonto i Odoo i stället för administratörskontot | 4 |
+| 3 | Säkerhetskopiera domänkontrollanten, eller acceptera ombyggnad med skript | 4 |
+| 7 | Eget, smalare konto i GLPI för onboardingflödet | 4 |
 | 4 | Prova enkel inloggning i en riktig webbläsare med ett riktigt personalkonto | – |
 | 6 | Gå igenom koden i tillägget samlSSO eller följ dess säkerhetsmeddelanden | 6 |
 | 5 | Slå på granskning av namnbyten på användarkonton | 2 |

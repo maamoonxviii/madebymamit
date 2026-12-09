@@ -32,6 +32,10 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | Odoo-inloggning via Keycloak (OpenID Connect); automatisk kontoskapning avstängd | `tools/sso_odoo.py check`, 9 kontroller |
 | GLPI-inloggning via Keycloak (SAML) med tillägget samlSSO 1.4.1 | `tools/sso_glpi.py check`, 8 kontroller |
 | Alla personalkonton har fått en e-postadress under `madebymam.example` | Krävs av samlSSO |
+| Eget Odoo-konto `lab-integration` för onboardingflödet i stället för administratören | `tools/odoo_integration.py`; `tools/flows_itest.sh` mot Active Directory, 18 kontroller |
+| Provkörning av hela kedjan med riktig modell, GLPI och Active Directory | `tools/preflight.sh`: 4 ärenden, alla rätt, 0,0013 USD |
+| Domänkontrollanten hämtar tid från publika tidsservrar | `w32tm /query /source` |
+| Windows hälsokontroll (`dcdiag`) | 26 godkända, 2 underkända (DFSREvent, SystemLog). Båda bygger på händelseloggen från de första timmarna efter installationen. Ska köras om efter ett dygn |
 
 ### Planerade tester i drift
 
