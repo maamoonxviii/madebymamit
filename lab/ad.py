@@ -154,6 +154,7 @@ class AdDirectory:
                 "sAMAccountName": username, "userPrincipalName": f"{username}@corp.madebymam.com",
                 "displayName": name, "givenName": name.split(" ")[0], "sn": name.split(" ")[-1],
                 "department": department, "company": "Madebymam Handel AB (fiktivt)",
+                "mail": f"{username}@madebymam.example",   # a reserved example domain: goes nowhere
                 "unicodePwd": f'"{random_password()}"'.encode("utf-16-le"),
                 "userAccountControl": NORMAL_ACCOUNT, "pwdLastSet": 0})
         # People go into their department's role group; the resource groups follow from that.

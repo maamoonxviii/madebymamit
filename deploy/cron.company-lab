@@ -6,4 +6,4 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Restore test on the 1st of every month at 04:10.
 10 4 1 * * root /opt/company-lab/tools/restore_test.sh >> /var/log/company-lab-backup.log 2>&1
 # Every hour: tie new employees' Odoo users to their company login (safe to repeat).
-17 * * * * root cd /opt/company-lab && python3 tools/sso_odoo.py >> /var/log/company-lab-sso.log 2>&1
+17 * * * * root cd /opt/company-lab && python3 tools/sso_odoo.py >> /var/log/company-lab-sso.log 2>&1 && python3 tools/sso_glpi.py >> /var/log/company-lab-sso.log 2>&1

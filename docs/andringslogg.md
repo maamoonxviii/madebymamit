@@ -28,6 +28,10 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | Krypterad LDAP med certifikatutfärdare i domänen | Anslutning på port 636 provad på servern och från VPS:en |
 | Tunnel mellan DC01 och VPS:en; UDP-port 51820 öppnad på VPS:en | DC01 når varken VPS:en eller hemroutern; containrarna når LDAP |
 | Labbtjänsterna bytta från ersättningskatalogen till Active Directory | `lab/itest_ad.py`, 18 kontroller |
+| Keycloak kopplat till Active Directory (endast läsning); 12 anställda inlästa | `tools/sso_check.py`, 9 kontroller |
+| Odoo-inloggning via Keycloak (OpenID Connect); automatisk kontoskapning avstängd | `tools/sso_odoo.py check`, 9 kontroller |
+| GLPI-inloggning via Keycloak (SAML) med tillägget samlSSO 1.4.1 | `tools/sso_glpi.py check`, 8 kontroller |
+| Alla personalkonton har fått en e-postadress under `madebymam.example` | Krävs av samlSSO |
 
 ### Planerade tester i drift
 
@@ -55,6 +59,7 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | IT-agentens konto i domänen hade full kontroll över användarkonton och kunde ändra känsliga grupper | Säkerhetsgranskning, innan domänen byggdes | Enskilda rättigheter i stället för full kontroll; känsliga grupper i en egen OU utan delegering; provat mot riktig domän |
 | Windows-installationen hängde sig vid första omstarten och upptäcktes först efter cirka 20 minuter | Bevakningen hade tappat anslutningen | Vakthund på värden som startar om den virtuella maskinen vid stillastående disk |
 | PowerShell-skript med å, ä, ö gick inte att läsa in på servern | Körning | Skripten skickas med UTF-8-markering |
+| Odoo skapade automatiskt ett konto åt vilket giltigt företagskonto som helst | `tools/sso_odoo.py check` | Registrering satt till endast inbjudan; kontrollen provar det varje gång |
 | En arkiverad Odoo-användare aktiverades igen av onboarding | Säkerhetsgranskning | Flödet stoppar och lämnar till IT-ansvarig; test |
 | Ett avslutat godkännande kunde återupplivas genom att ändra en tabellrad | Säkerhetsgranskning | Giltighetstiden ingår i signaturen; avslut läses ur granskningsloggen; test |
 

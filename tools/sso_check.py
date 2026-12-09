@@ -45,7 +45,7 @@ ad = AdDirectory(); u = os.environ["SSO_USER"]
 dn = f"CN=Itest Sso {u[-4:]},OU=Salj,OU=Anvandare,{ad.root}"
 ad._c().add(dn, ["top", "person", "organizationalPerson", "user"], {
     "sAMAccountName": u, "userPrincipalName": f"{u}@corp.madebymam.com", "displayName": "Itest Sso",
-    "givenName": "Itest", "sn": "Sso", "department": "Salj",
+    "givenName": "Itest", "sn": "Sso", "department": "Salj", "mail": f"{u}@madebymam.example",
     "unicodePwd": ('"' + os.environ["SSO_PASSWORD"] + '"').encode("utf-16-le"),
     "userAccountControl": NORMAL_ACCOUNT})
 print("created" if ad.get(u)["enabled"] else "not enabled")

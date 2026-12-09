@@ -43,9 +43,9 @@ Senast uppdaterad: 2026-12-09. Förvaltare: IT-ansvarig (labbets ägare).
 | Container | System | Version | Uppgift | Data lagras i |
 |---|---|---|---|---|
 | `postgres` | PostgreSQL | 16 | Databaser för labbet, Keycloak, Odoo och n8n | volymen `postgres` |
-| `keycloak` | Keycloak | 26.8 | Enkel inloggning (SSO). Inte kopplad till AD ännu | databasen `keycloak` |
+| `keycloak` | Keycloak | 26.8 | Enkel inloggning (SSO) mot Active Directory, för Odoo (OIDC) och GLPI (SAML) | databasen `keycloak` |
 | `glpi-db` | MariaDB | 11.4 | Databas för GLPI | volymen `glpi-db` |
-| `glpi` | GLPI | 12.0 | Ärendehantering och inventarieregister | `glpi-db`, volymen `glpi` |
+| `glpi` | GLPI | 12.0 | Ärendehantering och inventarieregister. Tillägget samlSSO 1.4.1 för SAML-inloggning | `glpi-db`, volymen `glpi` |
 | `odoo` | Odoo Community | 20.0 | Affärssystem med modulen Orderkoll | databasen `madebymam`, volymen `odoo` |
 | `n8n` | n8n | 2.42 | Integrationsflöden: onboarding och offboarding | databasen `n8n`, volymen `n8n` |
 | `lab-staff` | Labbtjänst | egen kod | Simulerad personal som skriver ärenden | databasen `lab` |
@@ -69,8 +69,9 @@ Utanför Docker:
 
 Detta ska stå här så länge det gäller:
 
-- **Enkel inloggning är inte kopplad.** Keycloak körs men har ingen koppling
-  till AD, Odoo eller GLPI.
+- **Enkel inloggning är provad med ett skript, inte av en människa i en webbläsare.**
+  Personalens konton har slumpade lösenord som ingen känner till, så ingen
+  anställd kan logga in förrän ett lösenord har satts.
 - **Grupprincipen för delad enhet är inte skapad.** Den kan inte provas utan en
   domänansluten dator och står kvar som övning i checklistan.
 - **Windows-servern är långsam.** Värddatorn jojo2 har en mekanisk hårddisk.
@@ -92,6 +93,9 @@ Detta ska stå här så länge det gäller:
 | n8n | `lab-gateway` | HTTP inom Docker-nätverket, signerad körningsnyckel | Utföra ett steg i taget |
 | `lab-gateway` | Odoo, GLPI, katalogen | XML-RPC, REST-API | Skapa/arkivera användare, registrera utrustning |
 | `lab-feed` | Fil på disk | Endast läsrätt i databasen | Publika data, envägs |
+| Keycloak | Active Directory | LDAPS genom tunneln, kontot `svc-keycloak` (endast läsning) | Kontrollera lösenord och läsa in personal |
+| Odoo | Keycloak | OpenID Connect (Odoos inbyggda OAuth-modul, implicit flöde) | Inloggning med företagskontot |
+| GLPI | Keycloak | SAML 2.0 (tillägget samlSSO) | Inloggning med företagskontot |
 
 ## 5. Förvaltningsplan
 
@@ -112,6 +116,7 @@ Detta ska stå här så länge det gäller:
 | Måndag från 06.00 | Veckorapport för föregående vecka | `lab-monitor` | Ja |
 | Måndag från 06.00 | Test med 50 ärenden med känt facit | `lab-monitor` | Ja, när API-nyckel finns |
 | Den 1:a varje månad 04.10 | Återläsningstest | `tools/restore_test.sh` via cron | Ja |
+| Varje timme | Knyta nya anställdas Odoo- och GLPI-konton till företagsinloggningen | `tools/sso_odoo.py`, `tools/sso_glpi.py` via cron | Ja |
 | Varje månad | Läsa veckorapporter, besluta om modellval per ärendetyp | IT-ansvarig | Nej |
 | Varje månad | Uppdatera containeravbilder, kontrollera säkerhetsuppdateringar | Enligt `docs/rutiner/andringshantering.md` | Nej |
 | Var 180:e dag | Förlänga utvärderingslicensen för Windows Server | `slmgr /rearm` på DC01 | Nej |
@@ -135,5 +140,7 @@ agent, approver, gateway, monitor, public feed). None listens on a public port.
 A Windows Server 2025 domain controller runs in a walled-off virtual machine on
 a second host and is reached through an outbound encrypted tunnel; the IT agent
 works against it with a service account that has delegated rights only. Not yet
-in place: single sign-on, the drive-mapping policy, and an off-site backup copy. The plan lists roles, recurring
+in place: the drive-mapping policy and an off-site backup copy. Single sign-on
+works for Odoo (OpenID Connect) and GLPI (SAML) and is verified by script, not yet
+by a person in a browser. The plan lists roles, recurring
 tasks and the governing rules.

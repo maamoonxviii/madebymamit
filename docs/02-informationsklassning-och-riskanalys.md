@@ -60,7 +60,8 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | Risk | S | K | R | Åtgärd | Kvar |
 |---|---|---|---|---|---|
 | Administratörskontot tas över | 1 | 3 | 3 | Slumpat lösenord, nås bara via SSH-tunnel | Låg |
-| Körs i onödan utan koppling och glöms bort vid uppdatering | 2 | 1 | 2 | Ingår i månatlig uppdatering | Låg |
+| Den som tar över Keycloak kan logga in som vem som helst i Odoo och GLPI | 1 | 3 | 3 | Administrationen nås bara via SSH-tunnel; läskontot i AD kan inte ändra något | Låg |
+| En avstängd anställd behåller en redan öppen session | 2 | 2 | 4 | Nya inloggningar nekas direkt (provat); offboarding arkiverar dessutom Odoo-användaren. Öppna sessioner i GLPI avslutas inte | Medel |
 
 ### GLPI
 
@@ -70,6 +71,7 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | Ärendetext försöker styra IT-agenten | 3 | 3 | 9 | Texten behandlas som uppgifter; åtgärdslistan kontrolleras i kod; testat med en modell som lyder texten | Låg |
 | Tjänstekonto med för breda rättigheter | 2 | 2 | 4 | Två konton med var sin profil (Hotliner, Technician) | Låg |
 | API:t nås utifrån | 1 | 2 | 2 | API-klienten tillåter bara labbets Docker-nätverk | Låg |
+| Tillägget samlSSO är kod från tredje part som körs i GLPI | 2 | 3 | 6 | Hämtat från utvecklarens publicerade utgåva; ingen automatisk kontoskapning; administratörskontot kan inte nås via SAML (provat). **Ingen egen kodgranskning gjord** | Medel |
 
 ### Odoo
 
@@ -79,6 +81,8 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | Integrationen använder administratörskontot | 2 | 2 | 4 | **Ingen åtgärd ännu.** Eget integrationskonto med smalare rättigheter bör skapas | Medel |
 | En arkiverad användare aktiveras igen av misstag | 2 | 3 | 6 | Onboardingflödet vägrar och lämnar till IT-ansvarig; testat | Låg |
 | XML-RPC-gränssnittet tas bort i en kommande version | 2 | 1 | 2 | Byte till JSON-2 med API-nyckel planeras | Låg |
+| Odoos inbyggda OAuth-modul använder implicit flöde: åtkomstbeviset passerar webbläsarens adressfält och Odoos logg | 2 | 2 | 4 | Beviset gäller i 5 minuter. Byte till auktoriseringskod när OCA-modulen `auth_oidc` finns för Odoo 20 | Medel |
+| Ett giltigt företagskonto får automatiskt ett Odoo-konto | 3 | 3 | 9 | Avstängt (endast inbjudan); provat | Låg |
 
 ### n8n
 
@@ -115,7 +119,8 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | 1 | Skapa ägarkontot i n8n | 6 |
 | 2 | Ordna en kopia av säkerhetskopian på annan plats | 3 |
 | 3 | Eget integrationskonto i Odoo i stället för administratörskontot | 4 |
-| 4 | Koppla enkel inloggning (Keycloak mot AD, Odoo, GLPI) | – |
+| 4 | Prova enkel inloggning i en riktig webbläsare med ett riktigt personalkonto | – |
+| 6 | Gå igenom koden i tillägget samlSSO eller följ dess säkerhetsmeddelanden | 6 |
 | 5 | Slå på granskning av namnbyten på användarkonton | 2 |
 
 ## Summary in English

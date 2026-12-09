@@ -67,6 +67,10 @@ foreach ($p in $staff) {
     Add-ADGroupMember -Identity "Roll-$($p.department)" -Members $p.username -ErrorAction SilentlyContinue
 }
 foreach ($p in $staff | Where-Object manager) { Set-ADUser -Identity $p.username -Manager $p.manager }
+# Every account has an e-mail address, as in a real company. The domain
+# "madebymam.example" is reserved for examples, so mail to it goes nowhere.
+Get-ADUser -Filter * -SearchBase "OU=Anvandare,$root" -Properties mail | Where-Object { -not $_.mail } |
+    ForEach-Object { Set-ADUser -Identity $_ -EmailAddress "$($_.SamAccountName)@madebymam.example" }
 
 # --- Policies -----------------------------------------------------------------------
 # Password and lockout rules only take effect when set on the domain itself.
