@@ -54,6 +54,7 @@ Senast uppdaterad: 2026-12-09. Förvaltare: IT-ansvarig (labbets ägare).
 | `lab-gateway` | Labbtjänst | egen kod | Utför stegen i onboarding/offboarding åt n8n | databasen `lab` |
 | `lab-monitor` | Labbtjänst | egen kod | Övervakning, larm, veckorapport, veckotest | databasen `lab` |
 | `lab-feed` | Labbtjänst | egen kod | Skriver publika datafiler (endast läsrätt) | en mapp som webbplatsens server kan läsa |
+| `lab-public` | Labbtjänst | egen kod | Den enda labbtjänst som nås från internet: lämnar ut publika datafiler och tar emot besökares ärenden. Har varken databasinloggning eller nycklar | ingen |
 | `lab-visitor` | Labbtjänst | egen kod | Hanterar en webbplatsbesökares ärende i en avskild sandlåda | databasen `lab` (endast antal, ingen text) |
 
 Utanför Docker:

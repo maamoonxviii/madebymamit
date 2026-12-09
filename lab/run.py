@@ -172,6 +172,10 @@ def weekly_jobs(store, cfg, bot) -> None:
 
 def main(argv: list[str]) -> int:
     command = argv[0] if argv else ""
+    if command == "public":      # the public door has no database login, so it starts before anything connects
+        from . import public
+        log("public: listening on 8091; no database, no keys")
+        public.serve()
     cfg = config.load()
     store = connect_from_env()
     directory = directory_for(store)

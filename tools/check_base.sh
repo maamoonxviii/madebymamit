@@ -7,7 +7,7 @@ fail=0
 ok()  { echo "PASS  $1"; }
 bad() { echo "FAIL  $1"; fail=1; }
 
-for service in postgres keycloak glpi-db glpi odoo n8n lab-staff lab-agent lab-approver lab-gateway lab-monitor lab-feed lab-visitor; do
+for service in postgres keycloak glpi-db glpi odoo n8n lab-staff lab-agent lab-approver lab-gateway lab-monitor lab-feed lab-visitor lab-public; do
     state=$(docker inspect -f '{{.State.Health.Status}}' "company-lab-$service-1" 2>/dev/null)
     [ "$state" = healthy ] && ok "$service is healthy" || bad "$service is ${state:-missing}"
 done

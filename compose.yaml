@@ -305,6 +305,30 @@ services:
       retries: 5
       start_period: 30s
 
+  # The only lab service the internet can reach: the website's nginx sends
+  # /api/lab/ here. It has no database login, no model key and no passwords. It
+  # reads the public data files and passes a visitor's ticket to lab-visitor.
+  lab-public:
+    <<: *common
+    image: company-lab-lab:latest
+    command: ["public"]
+    environment:
+      FEED_DIR: /feed
+      VISITOR_URL: http://lab-visitor:8090/ticket
+    volumes:
+      - ${FEED_HOST_DIR:-./feed}:/feed:ro
+    ports: ["127.0.0.1:19091:8091"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    mem_limit: 128m
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+
   # Writes the public data files. It logs in to the database with the
   # read-only feed role and can write only to ./feed.
   lab-feed:
