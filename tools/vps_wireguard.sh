@@ -26,9 +26,13 @@ PostUp = wg set %i private-key /etc/wireguard/wg-lab.key
 PostUp = iptables -t nat -A POSTROUTING -s $LAB_NET -o %i -j MASQUERADE
 PostUp = iptables -I DOCKER-USER -s $LAB_NET -o %i -d 10.88.0.2 -j ACCEPT
 PostUp = iptables -I DOCKER-USER -i %i -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP
+# First rule of all for the VPS itself: nothing arriving through the tunnel may start a
+# connection to the VPS, whatever other firewall rules allow (SSH, web) for the internet.
+PostUp = iptables -I INPUT 1 -i %i -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP
 PostDown = iptables -t nat -D POSTROUTING -s $LAB_NET -o %i -j MASQUERADE
 PostDown = iptables -D DOCKER-USER -s $LAB_NET -o %i -d 10.88.0.2 -j ACCEPT
 PostDown = iptables -D DOCKER-USER -i %i -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP
+PostDown = iptables -D INPUT -i %i -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP
 
 [Peer]
 # The Windows domain controller
@@ -36,8 +40,9 @@ PublicKey = $PEER_KEY
 AllowedIPs = 10.88.0.2/32
 CONF
 
+# The deny goes in as rule 1, ahead of the existing allows for SSH and the web sites.
+ufw insert 1 deny in on wg-lab comment 'DC may not reach the VPS' >/dev/null
 ufw allow 51820/udp comment 'company-lab tunnel' >/dev/null
-ufw deny in on wg-lab comment 'DC may not reach the VPS' >/dev/null
 ufw route allow out on wg-lab to 10.88.0.2 comment 'lab containers to DC' >/dev/null
 systemctl enable -q --now wg-quick@wg-lab
 echo "VPS public key (enter this in WireGuard on the DC):"

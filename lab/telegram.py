@@ -1,0 +1,116 @@
+"""Telegram: how the owner hears from the lab and answers approvals.
+
+Only messages and button presses from the owner's own chat are acted on.
+Anyone else who finds the bot is ignored, and the attempt is recorded.
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from . import approvals
+
+
+class Bot:
+    def __init__(self, token: str | None = None, owner_chat_id: str | None = None, send=None):
+        self.token = token or os.environ.get("TELEGRAM_BOT_TOKEN", "")
+        self.owner = str(owner_chat_id or os.environ.get("TELEGRAM_OWNER_CHAT_ID", ""))
+        self._send = send or self._http
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.token and self.owner)
+
+    def _http(self, method: str, payload: dict, timeout: int = 20) -> dict:
+        request = urllib.request.Request(
+            f"https://api.telegram.org/bot{self.token}/{method}",
+            data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as reply:
+                return json.load(reply)
+        except urllib.error.URLError as error:
+            # Never let the token (it is part of the URL) reach a log line.
+            raise ConnectionError(f"Telegram {method} failed: {getattr(error, 'reason', error)}") from None
+
+    def say(self, text: str, buttons: list[tuple[str, str]] | None = None) -> None:
+        if not self.configured:
+            return
+        payload = {"chat_id": self.owner, "text": text[:3900]}
+        if buttons:
+            payload["reply_markup"] = {"inline_keyboard": [[{"text": t, "callback_data": d} for t, d in buttons]]}
+        self._send("sendMessage", payload)
+
+    # -- what the agent calls -------------------------------------------------
+    def notify_owner(self, *, kind: str, ticket, audit_id: int, summary: str, proposed: str) -> None:
+        heading = {"approval": "Godkännande krävs", "escalation": "Ärende till dig",
+                   "refused": "Åtgärd nekad av reglerna", "failed": "Åtgärd misslyckades"}.get(kind, kind)
+        text = (f"{heading} — ärende #{ticket.ref}\n"
+                f"Från: {ticket.requester}\nRubrik: {ticket.title}\n\n"
+                f"Sammanfattning: {summary or '-'}\nFörslag: {proposed or '-'}")
+        buttons = [("Godkänn", f"ok:{audit_id}"), ("Avslå", f"no:{audit_id}")] if kind == "approval" else None
+        self.say(text, buttons)
+
+    # -- what the owner sends back ---------------------------------------------
+    def handle_update(self, update: dict, *, store, cfg, directory, tickets) -> str:
+        """Act on one update from Telegram. Returns what was done, for the log and the tests."""
+        press = update.get("callback_query")
+        message = update.get("message")
+        sender = str(((press or message or {}).get("from") or {}).get("id", ""))
+        if not self.owner or sender != self.owner:
+            store.audit(requested_by=f"telegram:{sender or 'unknown'}", actor="approver", tool="approval",
+                        decision="refused", result="not_run", detail="not the owner")
+            return "ignored: not the owner"
+
+        if press:
+            action, _, number = str(press.get("data", "")).partition(":")
+            if action not in ("ok", "no") or not number.isdigit():
+                return "ignored: unknown button"
+            try:
+                if action == "ok":
+                    result = approvals.approve(store, cfg, directory, tickets, int(number))
+                    answer = f"Godkänt och utfört: {result}"
+                else:
+                    approvals.deny(store, tickets, int(number))
+                    answer = "Avslaget."
+            except approvals.NotPending as problem:
+                answer = f"Inget gjordes: {problem}"
+            if self.configured:
+                self._send("answerCallbackQuery", {"callback_query_id": press.get("id"), "text": answer[:190]})
+                self.say(f"Åtgärd {number}: {answer}")
+            return answer
+
+        text = str((message or {}).get("text", "")).strip().lower()
+        if text == "/pause":
+            store.run("""INSERT INTO lab.settings (key, value) VALUES ('paused', 'true')
+                         ON CONFLICT (key) DO UPDATE SET value = 'true'""")
+            store.event("lab.paused", "owner")
+            self.say("Personalen är pausad. /resume startar igen.")
+            return "paused"
+        if text == "/resume":
+            store.run("""INSERT INTO lab.settings (key, value) VALUES ('paused', 'false')
+                         ON CONFLICT (key) DO UPDATE SET value = 'false'""")
+            store.event("lab.resumed", "owner")
+            self.say("Personalen är igång igen.")
+            return "resumed"
+        if text == "/status":
+            waiting = len(approvals.pending(store))
+            self.say(f"Väntar på godkännande: {waiting}\n"
+                     f"Kostnad i dag: {store.spent_today():.4f} USD\n"
+                     f"Kostnad denna månad: {store.spent_this_month():.4f} USD")
+            return "status"
+        return "ignored: unknown message"
+
+    def poll_once(self, *, store, cfg, directory, tickets, wait_seconds: int = 50) -> int:
+        offset = store.value("SELECT (value #>> '{}')::bigint FROM lab.settings WHERE key = 'telegram_offset'") or 0
+        reply = self._send("getUpdates", {"offset": offset, "timeout": wait_seconds,
+                                          "allowed_updates": ["message", "callback_query"]})
+        handled = 0
+        for update in reply.get("result", []):
+            self.handle_update(update, store=store, cfg=cfg, directory=directory, tickets=tickets)
+            store.run("""INSERT INTO lab.settings (key, value) VALUES ('telegram_offset', to_jsonb(%s::bigint))
+                         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value""", (update["update_id"] + 1,))
+            handled += 1
+        return handled
