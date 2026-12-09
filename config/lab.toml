@@ -18,12 +18,11 @@ it_agent = "claude-haiku-5-5"
 monthly_cap_usd = 10.00
 daily_cap_usd = 0.50
 
-[sessions]
-# The company is asleep unless a session is running. Nothing is spent while asleep.
-length_minutes = 30
-max_per_day = 4
-# One session plays through this many simulated office hours.
-simulated_hours_per_session = 4
+[schedule]
+# The staff work in real time during office hours, Swedish time, on weekdays.
+# Outside those hours nobody files tickets; only real night jobs run
+# (backup, monitoring, the weekly test). Nothing is simulated or sped up.
+tickets_per_working_day = 10
 
 [hosts]
 containers = "vps"               # Keycloak, GLPI, Odoo, n8n, lab services

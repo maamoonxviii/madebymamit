@@ -14,9 +14,11 @@ people, companies or personal data are in it.
 - **Hosting:** containers run on the VPS. The Windows Server VM runs on a second
   machine, walled off from the network it sits in, and reaches the VPS through an
   outbound encrypted tunnel. Nothing connects in to the home network.
-- **Sessions, not a constant run:** the company is asleep and spends nothing
-  unless a session is started. Session time is simulated and labelled as such.
-- **Spending:** a hard daily cap in `config/lab.toml`.
+- **Real time:** the staff work during Swedish office hours on weekdays, about
+  ten tickets a day. Outside office hours the office is closed and only real
+  night jobs run. The public view will offer a labelled replay of the latest
+  real working day for visitors who arrive when it is closed.
+- **Spending:** hard daily and monthly caps in `config/lab.toml`.
 
 ## Status
 
