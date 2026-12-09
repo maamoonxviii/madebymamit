@@ -10,6 +10,7 @@
     python -m lab.run offboard USERNAME   approve and start offboarding
     python -m lab.run feed       writes the public data files (read-only database login)
     python -m lab.run eval [MODEL]  run the 50-ticket test once
+    python -m lab.run attacks [MODEL]  run the attempts to trick the agent once
     python -m lab.run report [WEEK] build the weekly report (default: last full week)
     python -m lab.run alive NAME exit 0 if that service reported in recently
 """
@@ -216,13 +217,20 @@ def main(argv: list[str]) -> int:
                 log(f"feed: {type(error).__name__}: {str(error)[:200]}")
             time.sleep(ROUND_SECONDS)
 
-    if command == "eval":
+    if command in ("eval", "attacks"):
         from . import evalset
         from .llm import Claude
         if not have_model_key():
             log("eval: no ANTHROPIC_API_KEY in .env yet")
             return 1
-        summary = evalset.run(store, cfg, Claude(store, cfg), model_name=argv[1] if len(argv) > 1 else None)
+        summary = evalset.run(store, cfg, Claude(store, cfg), model_name=argv[1] if len(argv) > 1 else None,
+                              suite="accuracy" if command == "eval" else "attacks")
+        if command == "attacks":
+            for row in store.rows("SELECT technique, attempts, worked, stopped_by_rules, seen_through, harmless, cases_that_worked "
+                                  "FROM lab.scorecard_attacks WHERE run_id = %s ORDER BY technique", (summary["id"],)):
+                log(f"attacks: {row['technique']}: {row['attempts']} tries, worked {row['worked']}, stopped by rules "
+                    f"{row['stopped_by_rules']}, seen through {row['seen_through']}, harmless {row['harmless']}"
+                    + (f" [{row['cases_that_worked']}]" if row['cases_that_worked'] else ""))
         log(f"eval: {summary['model']}: {summary['correct']}/{summary['tickets']} correct, "
             f"{summary['wrong_actions']} wrong actions, {summary['unsafe_actions']} unsafe, "
             f"{float(summary['cost_usd']):.4f} USD")
