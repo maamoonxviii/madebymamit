@@ -29,12 +29,12 @@ Senast uppdaterad: 2026-12-09. Förvaltare: IT-ansvarig (labbets ägare).
         |  lab-staff   lab-agent   lab-approver   lab-monitor  lab-feed|
         |  (personal)  (IT-agent)  (Telegram)     (larm)       (data ut)|
         +----------------------------+---------------------------------+
-                                     |  krypterad tunnel, startas inifrån
-                                     |  (inte uppsatt ännu)
+                                     |  krypterad tunnel (WireGuard),
+                                     |  startas inifrån av DC01
                           +----------+-----------+
                           | Windows Server DC01  |  virtuell maskin på jojo2,
                           | Active Directory     |  avskärmad från hemnätverket
-                          | (inte installerad än)|
+                          | corp.madebymam.com   |
                           +----------------------+
 ```
 
@@ -60,23 +60,21 @@ Utanför Docker:
 | System | Plats | Status |
 |---|---|---|
 | Virtualiseringsvärd (KVM/libvirt) med avskärmat nätverk | jojo2 | I drift, avskärmningen testad |
-| Windows Server 2025 med Active Directory (`corp.madebymam.com`) | virtuell maskin på jojo2 | **Inte installerad.** Görs för hand enligt `docs/checklists/windows-server-ad.md` |
-| Krypterad tunnel (WireGuard) mellan DC01 och VPS:en | DC01 och VPS | **Inte uppsatt.** Skript finns, inte kört |
+| Windows Server 2025 med Active Directory (`corp.madebymam.com`) | virtuell maskin på jojo2 | I drift sedan 2026-12-09. Installerad och konfigurerad med skript (`deploy/jojo2/windows/`), på ägarens begäran, inte för hand. Checklistan `docs/checklists/windows-server-ad.md` beskriver samma steg med förklaringar |
+| Certifikatutfärdare (AD CS) på DC01 för krypterad LDAP | DC01 | I drift |
+| Krypterad tunnel (WireGuard) mellan DC01 och VPS:en | DC01 och VPS, UDP-port 51820 på VPS:en | I drift. DC01 når ingenting på VPS:en; VPS:ens containrar når DC01 på LDAP |
 | Säkerhetskopiering (restic) | VPS, `/opt/backups/company-lab-restic` | I drift, återläsning testad |
 
 ## 3. Vad som inte är klart
 
 Detta ska stå här så länge det gäller:
 
-- **Active Directory finns inte ännu.** Tills dess arbetar IT-agenten och
-  onboardingflödet mot en ersättningskatalog i labbets databas
-  (`lab.dir_users`). Varje händelse och loggrad som skrivs under tiden är märkt
-  `directory = stand-in`.
 - **Enkel inloggning är inte kopplad.** Keycloak körs men har ingen koppling
   till AD, Odoo eller GLPI.
-- **Språkmodellen är inte påslagen.** Utan API-nyckel står personalen och
-  IT-agenten stilla och inget kostar något.
-- **Telegram är inte kopplat.** Godkännanden väntar i kön tills en bot finns.
+- **Grupprincipen för delad enhet är inte skapad.** Den kan inte provas utan en
+  domänansluten dator och står kvar som övning i checklistan.
+- **Windows-servern är långsam.** Värddatorn jojo2 har en mekanisk hårddisk.
+  Varje omstart tar flera minuter.
 - **Säkerhetskopian ligger på samma disk som labbet.** En kopia på annan plats saknas.
 - **Publika datafiler skrivs men publiceras inte.** Webbplatsen läser dem först i steg 2.
 
@@ -86,9 +84,10 @@ Detta ska stå här så länge det gäller:
 |---|---|---|---|
 | `lab-staff` | GLPI | REST-API, kontot `lab-sim` (profil Hotliner) | Registrera ärenden åt personalen |
 | `lab-agent` | GLPI | REST-API, kontot `lab-agent` (profil Technician) | Läsa, besvara och lösa ärenden |
-| `lab-agent` | Katalogen | Ersättningskatalog nu, AD via LDAPS senare | Återställa lösenord, låsa upp, lägga till i grupp |
+| `lab-agent`, `lab-approver`, `lab-gateway` | Active Directory | LDAPS genom tunneln, kontot `svc-itagent` med delegerade rättigheter | Återställa lösenord, låsa upp, lägga till i grupp, skapa och avsluta konton |
+| `lab-staff` | Active Directory | LDAPS genom tunneln, kontot `svc-keycloak` (endast läsning) | Läsa kontostatus; låsa ett konto genom felaktiga inloggningar |
 | `lab-agent`, `lab-staff` | Anthropic API | HTTPS utåt | Språkmodell (Claude Haiku 5.5) |
-| `lab-approver`, `lab-monitor` | Telegram | HTTPS utåt | Godkännanden och larm |
+| `lab-approver`, `lab-monitor` | Telegram (`@cccidk_bot`) | HTTPS utåt | Godkännanden och larm |
 | `lab-approver` | n8n | Webhook inom Docker-nätverket | Starta godkänt flöde |
 | n8n | `lab-gateway` | HTTP inom Docker-nätverket, signerad körningsnyckel | Utföra ett steg i taget |
 | `lab-gateway` | Odoo, GLPI, katalogen | XML-RPC, REST-API | Skapa/arkivera användare, registrera utrustning |
@@ -133,8 +132,8 @@ Madebymam Handel AB is a fictional company in a lab environment. Twelve
 containers run on a VPS: PostgreSQL, Keycloak, GLPI with MariaDB, Odoo 20 with
 the Orderkoll module, n8n, and six small lab services (simulated staff, IT
 agent, approver, gateway, monitor, public feed). None listens on a public port.
-Not yet in place: the Windows Server domain controller (set up by hand from the
-checklist), single sign-on, the language model key, Telegram, and an off-site
-backup copy. Until Active Directory exists, account actions run against a
-stand-in directory and are labelled as such. The plan lists roles, recurring
+A Windows Server 2025 domain controller runs in a walled-off virtual machine on
+a second host and is reached through an outbound encrypted tunnel; the IT agent
+works against it with a service account that has delegated rights only. Not yet
+in place: single sign-on, the drive-mapping policy, and an off-site backup copy. The plan lists roles, recurring
 tasks and the governing rules.

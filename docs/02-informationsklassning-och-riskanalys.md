@@ -51,7 +51,9 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | Den virtuella maskinen tas över och används för att nå hemnätverket | 1 | 3 | 3 | Eget nätverk; brandväggsregler på värden blockerar alla privata adresser; testas med `test_walls.sh` | Låg. Kräver ett fel i virtualiseringsprogramvaran |
 | Tjänstekontot för IT-agenten missbrukas | 2 | 3 | 6 | Delegerade rättigheter på två OU, inte medlem i någon admingrupp | Låg |
 | Utvärderingslicensen går ut | 3 | 1 | 3 | Påminnelse var 180:e dag i förvaltningsplanen | Låg |
-| Servern blir aldrig installerad och ersättningskatalogen blir permanent | 2 | 2 | 4 | Står som öppen punkt i systemkartan och i godkännandetestet | Medel |
+| IT-agentens konto kan byta visningsnamn på anställdas konton | 2 | 1 | 2 | Rättigheten krävs för att flytta en avslutad till `Avslutade`. Inloggningsnamn kan inte ändras. **Accepterad risk**; granskning av namnbyten är inte påslagen | Låg |
+| Tunneln ger VPS:en åtkomst till domänkontrollanten | 2 | 3 | 6 | Bara VPS:ens tunneladress släpps igenom; DC01 når ingenting på VPS:en (provat); tjänstekontona har smala rättigheter | Medel. Den som tar över VPS:en når LDAP på DC01 |
+| Servern är byggd med skript och inte för hand | 3 | 1 | 3 | Skripten är kommenterade steg för steg; checklistan finns kvar som studiematerial | Låg |
 
 ### Keycloak
 
@@ -113,7 +115,8 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | 1 | Skapa ägarkontot i n8n | 6 |
 | 2 | Ordna en kopia av säkerhetskopian på annan plats | 3 |
 | 3 | Eget integrationskonto i Odoo i stället för administratörskontot | 4 |
-| 4 | Installera Active Directory och avveckla ersättningskatalogen | 4 |
+| 4 | Koppla enkel inloggning (Keycloak mot AD, Odoo, GLPI) | – |
+| 5 | Slå på granskning av namnbyten på användarkonton | 2 |
 
 ## Summary in English
 

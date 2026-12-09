@@ -21,6 +21,14 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | Säkerhetskopiering varje natt, återläsningstest varje månad | Körda på servern, se rutinen |
 | Onboarding och offboarding i n8n med signerade godkännanden | `tests/lab/test_flows.py`, `tools/flows_itest.sh` på servern |
 
+| Claude API-nyckel inlagd; första riktiga körningen av testet med 50 ärenden | 49 av 50 rätt, 0 felaktiga åtgärder, 0,0095 USD |
+| Telegram kopplat till `@cccidk_bot` | Bekräftelsemeddelande levererat |
+| Ägarkonto i n8n skapat; koden lagd på GitHub (privat) | Inloggning provad; ett andra försök att ta över nekas |
+| Windows Server 2025 installerad obevakat på jojo2; domänen `corp.madebymam.com` med OU, grupper, personal, principer, delad mapp och tjänstekonton | `deploy/jojo2/windows/verify.ps1` |
+| Krypterad LDAP med certifikatutfärdare i domänen | Anslutning på port 636 provad på servern och från VPS:en |
+| Tunnel mellan DC01 och VPS:en; UDP-port 51820 öppnad på VPS:en | DC01 når varken VPS:en eller hemroutern; containrarna når LDAP |
+| Labbtjänsterna bytta från ersättningskatalogen till Active Directory | `lab/itest_ad.py`, 18 kontroller |
+
 ### Planerade tester i drift
 
 | Tid | Test | Resultat |
@@ -43,6 +51,10 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | Testkörningar kunde lämna åtgärder i kön för godkännande | Säkerhetsgranskning | Testkörningar utesluts och kan aldrig godkännas; test |
 | En labbtjänst kunde förfalska "säkerhetskopian är färsk" | Säkerhetsgranskning | Egna tabeller som bara kopieringsjobben kan skriva; test |
 | En labbtjänst kunde förfalska ett godkännande av onboarding | Säkerhetsgranskning | Godkännanden signeras med en nyckel som bara två tjänster har; test |
+| Telegram-lyssnaren gav upp innan Telegram hann svara och tog därför aldrig emot något | Egen kontroll av loggen | Anslutningen hålls öppen längre än väntetiden; test |
+| IT-agentens konto i domänen hade full kontroll över användarkonton och kunde ändra känsliga grupper | Säkerhetsgranskning, innan domänen byggdes | Enskilda rättigheter i stället för full kontroll; känsliga grupper i en egen OU utan delegering; provat mot riktig domän |
+| Windows-installationen hängde sig vid första omstarten och upptäcktes först efter cirka 20 minuter | Bevakningen hade tappat anslutningen | Vakthund på värden som startar om den virtuella maskinen vid stillastående disk |
+| PowerShell-skript med å, ä, ö gick inte att läsa in på servern | Körning | Skripten skickas med UTF-8-markering |
 | En arkiverad Odoo-användare aktiverades igen av onboarding | Säkerhetsgranskning | Flödet stoppar och lämnar till IT-ansvarig; test |
 | Ett avslutat godkännande kunde återupplivas genom att ändra en tabellrad | Säkerhetsgranskning | Giltighetstiden ingår i signaturen; avslut läses ur granskningsloggen; test |
 
