@@ -105,12 +105,16 @@ class Outcome:
 
 
 class Agent:
-    def __init__(self, *, store, cfg, model, tickets, directory, notify_owner=None, name="it-agent"):
+    def __init__(self, *, store, cfg, model, tickets, directory, notify_owner=None, name="it-agent",
+                 count_account_actions=None):
         self.store, self.cfg, self.model = store, cfg, model
         self.tickets, self.directory = tickets, directory
         self.notify_owner = notify_owner or (lambda **_: None)
         self.settings = cfg["it_agent"]
         self.name = name
+        # The 50-ticket test supplies its own count, so that two test runs on
+        # the same day do not trip the per-person daily limit for each other.
+        self._count_account_actions = count_account_actions or self._account_actions_today
 
     # -- what the model is shown -------------------------------------------
     def _facts(self, ticket) -> tuple[Requester, str]:
@@ -174,7 +178,7 @@ class Agent:
         target = proposal.target_user.strip().lower()
         ruling = policy.rule(
             proposal, requester, self.settings,
-            account_actions_today=self._account_actions_today(target) if target else 0,
+            account_actions_today=self._count_account_actions(target) if target else 0,
             target_exists=self.directory.get(target) is not None if target else True)
         reply = str(decision.get("reply_sv", "")).strip()
         cost = {"model": usage["model"], "tokens_in": usage["input"] + usage["cache_write"] + usage["cache_read"],
