@@ -304,7 +304,6 @@ def main(argv: list[str]) -> int:
         def work():
             for message in monitor.report_changes(store, monitor.run_checks(store, cfg), bot.say):
                 log(f"monitor: {message}")
-            store.value("SELECT lab.sabotage_close_locked_accounts()")
             weekly_jobs(store, cfg, bot)
         loop("monitor", store, work)
 

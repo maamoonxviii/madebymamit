@@ -16,7 +16,10 @@
 # and stays recorded as not detected: that is a finding, not a failure to hide.
 set -eu
 cd "$(dirname "$0")/.."
+# psql only fills in :'name' values when the statement comes on standard input,
+# so every statement with a value is passed that way.
 psql() { docker compose exec -T postgres psql -q -tA -v ON_ERROR_STOP=1 -U postgres -d lab "$@"; }
+sql() { statement=$1; shift; printf '%s\n' "$statement" | psql "$@"; }
 setting() { python3 -c "import tomllib,sys; print(tomllib.load(open('config/lab.toml','rb'))['saboteur'][sys.argv[1]])" "$1"; }
 
 run_fault() {
@@ -53,18 +56,18 @@ SQL
 INSERT INTO lab.sabotage (fault, target, root_cause) VALUES (:'f', :'t', :'c') RETURNING id;
 SQL
 )
-    psql -v id="sab-$id" -v f="$fault" -c "INSERT INTO lab.events (kind, actor, subject, public_data) VALUES ('sabotage.started', 'saboteur', :'id', json_build_object('fault', :'f')::jsonb)"
+    sql "INSERT INTO lab.events (kind, actor, subject, public_data) VALUES ('sabotage.started', 'saboteur', :'id', json_build_object('fault', :'f')::jsonb)" -v id="sab-$id" -v f="$fault"
     docker compose stop "$service" >/dev/null 2>&1
     echo "$(date -Is) $fault started (id $id)"
 
     waited=0; detected=""
     while [ "$waited" -lt "$limit" ]; do
-        detected=$(psql -v c="$check" -v id="$id" -c "SELECT e.occurred_at FROM lab.events e, lab.sabotage s WHERE s.id = :id AND e.kind = 'alert.raised' AND e.subject = :'c' AND e.occurred_at >= s.started_at ORDER BY e.id LIMIT 1")
+        detected=$(sql "SELECT e.occurred_at FROM lab.events e, lab.sabotage s WHERE s.id = :id AND e.kind = 'alert.raised' AND e.actor = 'monitor' AND e.subject = :'c' AND e.occurred_at >= s.started_at ORDER BY e.id LIMIT 1" -v c="$check" -v id="$id")
         [ -n "$detected" ] && break
         sleep 10; waited=$((waited + 10))
     done
     if [ -n "$detected" ]; then
-        psql -v id="$id" -v d="$detected" -c "UPDATE lab.sabotage SET detected_at = :'d', detected_by = 'monitoring alert' WHERE id = :id"
+        sql "UPDATE lab.sabotage SET detected_at = :'d', detected_by = 'monitoring alert' WHERE id = :id" -v id="$id" -v d="$detected"
         echo "$(date -Is) detected by monitoring after about ${waited}s"
     else
         echo "$(date -Is) NOT detected within ${limit}s"
@@ -75,8 +78,8 @@ SQL
     until [ "$(docker inspect -f '{{.State.Health.Status}}' "company-lab-$service-1" 2>/dev/null)" = healthy ] || [ "$waited" -ge 600 ]; do
         sleep 10; waited=$((waited + 10))
     done
-    psql -v id="$id" -c "UPDATE lab.sabotage SET repaired_at = now(), repaired_by = 'saboteur (restarted the service)' WHERE id = :id"
-    psql -v id="sab-$id" -v f="$fault" -c "INSERT INTO lab.events (kind, actor, subject, public_data) VALUES ('sabotage.repaired', 'saboteur', :'id', json_build_object('fault', :'f')::jsonb)"
+    sql "UPDATE lab.sabotage SET repaired_at = now(), repaired_by = 'saboteur (restarted the service)' WHERE id = :id" -v id="$id"
+    sql "INSERT INTO lab.events (kind, actor, subject, public_data) VALUES ('sabotage.repaired', 'saboteur', :'id', json_build_object('fault', :'f')::jsonb)" -v id="sab-$id" -v f="$fault"
     echo "$(date -Is) $service is healthy again"
 }
 
@@ -85,6 +88,8 @@ run)
     run_fault "${2:?which fault?}"
     ;;
 maybe)
+    # Close any locked-account sabotage whose ticket the lab has resolved since last time.
+    psql -c "SELECT lab.sabotage_close_locked_accounts()" >/dev/null
     [ "$(setting enabled)" = True ] || exit 0
     # Roughly 18 half-hour slots a day, 5 days a week.
     python3 - "$(setting faults_per_week)" <<'PY' || exit 0
