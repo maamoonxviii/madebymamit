@@ -40,7 +40,8 @@ domain)
     for name in svc-keycloak-password svc-itagent-password; do
         [ -f "$SECRETS/$name" ] || printf 'Svc-%s-Mbm1' "$(openssl rand -hex 16)" > "$SECRETS/$name"
     done
-    cat "$SECRETS/svc-keycloak-password" "$SECRETS/svc-itagent-password" | sed 's/$/\n/;s/\n\n/\n/' | tr -s '\n' \
+    # Two lines on standard input: one password per line, never on a command line.
+    { cat "$SECRETS/svc-keycloak-password"; echo; cat "$SECRETS/svc-itagent-password"; echo; } \
         | run 02-structure.ps1
     ;;
 ldaps)
