@@ -24,11 +24,15 @@ class Odoo:
         return found[0] if found else None
 
     def ensure_user(self, login: str, full_name: str, email: str) -> tuple[int, bool]:
-        """Create an internal user if missing. Returns (id, created). An archived user is restored."""
+        """Create an internal user if missing. Returns (id, created).
+
+        An archived user with the same login is never switched back on here:
+        someone was deliberately shut out, and undoing that is the owner's decision.
+        """
         existing = self.find_user(login)
         if existing:
             if not existing["active"]:
-                self._call("res.users", "write", [existing["id"]], {"active": True})
+                raise PermissionError(f"an archived Odoo user '{login}' exists; the owner must review it")
             return existing["id"], False
         # No password is set: the person signs in through single sign-on.
         return self._call("res.users", "create", {"name": full_name, "login": login, "email": email}), True

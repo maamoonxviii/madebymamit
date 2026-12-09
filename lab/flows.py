@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import secrets
+import os
 
 from psycopg.types.json import Jsonb
 
@@ -43,18 +43,37 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def start(store, kind: str, username: str, approved_by: str = "owner") -> tuple[int, str]:
-    """Open a run because the owner approved it. Returns (run id, one-time token)."""
+def approval_key() -> bytes:
+    """The key that proves an approval is genuine.
+
+    Only the approver (which hears the owner) and the gateway (which carries
+    out the steps) are given it. The other lab services share the database but
+    not this key, so a row they write into lab.flow_runs is not an approval.
+    """
+    key = os.environ.get("FLOW_APPROVAL_KEY", "")
+    if len(key) < 32:
+        raise FlowError("this service does not hold the approval key")
+    return key.encode()
+
+
+def sign(key: bytes, run_id: int, kind: str, username: str) -> str:
+    return hmac.new(key, f"{run_id}:{kind}:{username}".encode(), hashlib.sha256).hexdigest()
+
+
+def start(store, kind: str, username: str, approved_by: str = "owner", key: bytes | None = None) -> tuple[int, str]:
+    """Open a run because the owner approved it. Returns (run id, the run's signed token)."""
+    key = key or approval_key()
     person = store.one("SELECT * FROM lab.staff WHERE username = %s", (username,))
     if person is None:
         raise FlowError(f"no such person: {username}")
     wanted = {"onboarding": "pending", "offboarding": "active"}[kind]
     if person["status"] != wanted:
         raise FlowError(f"{username} is '{person['status']}', so {kind} does not apply")
-    token = secrets.token_urlsafe(32)  # secret-scan: allow (generated at run time, never stored)
     run_id = store.value(
-        "INSERT INTO lab.flow_runs (kind, username, approved_by, token_hash) VALUES (%s, %s, %s, %s) RETURNING id",
-        (kind, username, approved_by, _hash(token)))
+        "INSERT INTO lab.flow_runs (kind, username, approved_by, token_hash) VALUES (%s, %s, %s, '') RETURNING id",
+        (kind, username, approved_by))
+    token = sign(key, run_id, kind, username)  # secret-scan: allow (computed at run time)
+    store.run("UPDATE lab.flow_runs SET token_hash = %s WHERE id = %s", (_hash(token), run_id))
     store.audit(requested_by=approved_by, actor=approved_by, tool=f"{kind}.approve", target=username,
                 decision="approved", result="ok", params={"run": run_id})
     store.event(f"{kind}.started", approved_by, username, public={"run": run_id})
@@ -62,13 +81,17 @@ def start(store, kind: str, username: str, approved_by: str = "owner") -> tuple[
 
 
 class Flows:
-    def __init__(self, *, store, cfg, directory, odoo, glpi):
+    def __init__(self, *, store, cfg, directory, odoo, glpi, key: bytes | None = None):
         self.store, self.cfg, self.directory, self.odoo, self.glpi = store, cfg, directory, odoo, glpi
+        self.key = key or approval_key()
 
     def step(self, run_id: int, token: str, name: str) -> dict:
         """Carry out one step of an approved run. Returns what it did."""
         run = self.store.one("SELECT *, now() > expires_at AS expired FROM lab.flow_runs WHERE id = %s", (run_id,))
-        if run is None or not hmac.compare_digest(run["token_hash"], _hash(token or "")):
+        # The token must be the signature of exactly this run, made with the approval
+        # key. What the table says about the token is not trusted for this.
+        if run is None or not hmac.compare_digest(
+                sign(self.key, run["id"], run["kind"], run["username"]), token or ""):
             raise FlowError("unknown run or wrong token")
         if run["status"] != "running" or run["expired"]:
             raise FlowError("this run is finished or has expired")

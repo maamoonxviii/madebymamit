@@ -263,7 +263,7 @@ def main(argv: list[str]) -> int:
 
     if command == "approver":
         from .telegram import Bot
-        bot = Bot()
+        bot = Bot(start_flow=start_flow)
         tickets = glpi_as("GLPI", store)
         told = False
         while True:
@@ -275,6 +275,7 @@ def main(argv: list[str]) -> int:
                 time.sleep(ROUND_SECONDS)
                 continue
             try:
+                bot.offer_staff_changes(store)
                 bot.poll_once(store=store, cfg=cfg, directory=directory, tickets=tickets, wait_seconds=50)
             except Exception as error:
                 log(f"approver: {type(error).__name__}: {str(error)[:200]}")

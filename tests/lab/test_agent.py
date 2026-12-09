@@ -207,6 +207,31 @@ class RiskyActionsWaitForTheOwner(AgentTest):
         self.assertEqual(sent[0][0], "answerCallbackQuery")
 
 
+class StaffChangesOnTelegram(AgentTest):
+    def test_the_owner_is_asked_once_and_only_the_owner_can_start_the_flow(self):
+        sent, started = [], []
+        bot = Bot(token="t", owner_chat_id="111", send=lambda method, payload, **_: sent.append((method, payload)) or {},
+                  start_flow=lambda store, kind, username, by: (started.append((kind, username, by)) or True, "run 1: done"))
+        event_id = self.store.event("staff.hire_announced", "sara.lindqvist", "tove.hallgren",
+                                    public={"name": "Tove Hallgren", "role": "Säljare", "department": "Salj"})
+        bot.offer_staff_changes(self.store)
+        offers = [p for m, p in sent if m == "sendMessage" and "tove.hallgren" in p["text"]]
+        self.assertEqual(len(offers), 1)
+        self.assertEqual(offers[0]["reply_markup"]["inline_keyboard"][0][0]["callback_data"], "hire:tove.hallgren")
+        sent.clear()
+        bot.offer_staff_changes(self.store)
+        self.assertEqual([p for m, p in sent if "tove.hallgren" in str(p)], [])      # not asked twice
+
+        press = {"callback_query": {"id": "q", "from": {"id": 999}, "data": "hire:tove.hallgren"}}
+        args = dict(store=self.store, cfg=self.cfg, directory=self.directory, tickets=self.tickets)
+        self.assertEqual(bot.handle_update(press, **args), "ignored: not the owner")
+        self.assertEqual(started, [])
+        press["callback_query"]["from"]["id"] = 111
+        self.assertEqual(bot.handle_update(press, **args), "Klart: run 1: done")
+        self.assertEqual(started, [("onboarding", "tove.hallgren", "owner")])
+        self.assertGreater(event_id, 0)
+
+
 class CostAndCaps(AgentTest):
     def test_every_handled_ticket_has_one_audit_row_carrying_its_cost(self):
         person = self.person()

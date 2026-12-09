@@ -15,10 +15,12 @@ from . import approvals
 
 
 class Bot:
-    def __init__(self, token: str | None = None, owner_chat_id: str | None = None, send=None):
+    def __init__(self, token: str | None = None, owner_chat_id: str | None = None, send=None, start_flow=None):
         self.token = token or os.environ.get("TELEGRAM_BOT_TOKEN", "")
         self.owner = str(owner_chat_id or os.environ.get("TELEGRAM_OWNER_CHAT_ID", ""))
         self._send = send or self._http
+        # start_flow(store, kind, username, approved_by) -> (worked, message); set by the approver service.
+        self._start_flow = start_flow
 
     @property
     def configured(self) -> bool:
@@ -66,6 +68,14 @@ class Bot:
 
         if press:
             action, _, number = str(press.get("data", "")).partition(":")
+            if action in ("hire", "leave") and self._start_flow is not None:
+                kind = {"hire": "onboarding", "leave": "offboarding"}[action]
+                worked, message = self._start_flow(store, kind, number, "owner")
+                answer = ("Klart: " if worked else "Gick inte: ") + message
+                if self.configured:
+                    self._send("answerCallbackQuery", {"callback_query_id": press.get("id"), "text": answer[:190]})
+                    self.say(answer)
+                return answer
             if action not in ("ok", "no") or not number.isdigit():
                 return "ignored: unknown button"
             try:
@@ -102,6 +112,27 @@ class Bot:
                      f"Kostnad denna månad: {store.spent_this_month():.4f} USD")
             return "status"
         return "ignored: unknown message"
+
+    def offer_staff_changes(self, store) -> int:
+        """Ask the owner about each announced hire or departure, once."""
+        if not self.configured:
+            return 0
+        waiting = store.rows(
+            """SELECT e.id, e.kind, e.subject, e.public_data FROM lab.events e
+               WHERE e.kind IN ('staff.hire_announced', 'staff.departure_announced')
+                 AND NOT EXISTS (SELECT 1 FROM lab.events o
+                                 WHERE o.kind = 'flow.offered' AND o.subject = e.id::text)
+               ORDER BY e.id""")
+        for event in waiting:
+            hire = event["kind"] == "staff.hire_announced"
+            details = event["public_data"]
+            text = (f"Ny medarbetare anmäld: {details.get('name')} ({event['subject']}), "
+                    f"{details.get('role', '')}, {details.get('department')}.\nStarta onboarding?" if hire else
+                    f"Avslut anmält: {details.get('name')} ({event['subject']}), {details.get('department')}.\n"
+                    "Starta offboarding?")
+            self.say(text, [("Starta", f"{'hire' if hire else 'leave'}:{event['subject']}")])
+            store.event("flow.offered", "approver", str(event["id"]))
+        return len(waiting)
 
     def poll_once(self, *, store, cfg, directory, tickets, wait_seconds: int = 50) -> int:
         offset = store.value("SELECT (value #>> '{}')::bigint FROM lab.settings WHERE key = 'telegram_offset'") or 0

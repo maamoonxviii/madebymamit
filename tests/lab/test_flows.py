@@ -15,13 +15,17 @@ from lab.tickets import MemoryTickets
 from .helpers import LabTest, unique_word
 
 
+KEY = b"test-approval-key-0123456789abcdef-test"
+
+
 class FakeOdoo:
     def __init__(self):
         self.users, self.created = {}, 0
 
     def ensure_user(self, login, full_name, email):
         if login in self.users:
-            self.users[login]["active"] = True
+            if not self.users[login]["active"]:
+                raise PermissionError("an archived Odoo user exists; the owner must review it")
             return self.users[login]["id"], False
         self.created += 1
         self.users[login] = {"id": 100 + len(self.users), "active": True, "email": email}
@@ -57,7 +61,7 @@ class FlowTest(LabTest):
         super().setUp()
         self.odoo, self.glpi = FakeOdoo(), FakeGlpi()
         self.flows = flows.Flows(store=self.store, cfg=self.cfg, directory=self.directory,
-                                 odoo=self.odoo, glpi=self.glpi)
+                                 odoo=self.odoo, glpi=self.glpi, key=KEY)
 
     def hire(self, department="Salj"):
         username = f"new.{unique_word()}"
@@ -68,7 +72,7 @@ class FlowTest(LabTest):
         return username
 
     def run_all(self, kind, username):
-        run_id, token = flows.start(self.store, kind, username)
+        run_id, token = flows.start(self.store, kind, username, key=KEY)
         return run_id, token, {step: self.flows.step(run_id, token, step) for step in flows.STEPS[kind]}
 
 
@@ -104,7 +108,7 @@ class Onboarding(FlowTest):
         with self.assertRaises(flows.FlowError):       # the run is finished
             self.flows.step(run_id, token, "account")
         with self.assertRaises(flows.FlowError):       # and the person is no longer pending
-            flows.start(self.store, "onboarding", username)
+            flows.start(self.store, "onboarding", username, key=KEY)
         self.assertEqual(self.odoo.created, 1)
         self.assertEqual(len(self.glpi.computers), 1)
         self.assertEqual(len([t for t in self.glpi.items.values() if t.requester == username]), 1)
@@ -112,13 +116,13 @@ class Onboarding(FlowTest):
 
     def test_a_flow_that_stopped_halfway_can_be_run_again_without_doing_work_twice(self):
         username = self.hire()
-        run_id, token = flows.start(self.store, "onboarding", username)
+        run_id, token = flows.start(self.store, "onboarding", username, key=KEY)
         self.flows.step(run_id, token, "account")
         self.flows.step(run_id, token, "odoo")
         self.flows.step(run_id, token, "account")      # n8n retries a step
         self.flows.step(run_id, token, "odoo")
         # A second approved run for the same person, as after a crash:
-        run2, token2 = flows.start(self.store, "onboarding", username)
+        run2, token2 = flows.start(self.store, "onboarding", username, key=KEY)
         for step in flows.ONBOARDING:
             self.flows.step(run2, token2, step)
         self.assertEqual(self.odoo.created, 1)
@@ -127,7 +131,7 @@ class Onboarding(FlowTest):
 
     def test_nothing_happens_without_an_approved_run_and_its_token(self):
         username = self.hire()
-        run_id, token = flows.start(self.store, "onboarding", username)
+        run_id, token = flows.start(self.store, "onboarding", username, key=KEY)
         for bad_run, bad_token in ((run_id, "wrong"), (run_id, ""), (999_999_999, token)):
             with self.assertRaises(flows.FlowError):
                 self.flows.step(bad_run, bad_token, "account")
@@ -143,11 +147,43 @@ class Onboarding(FlowTest):
         stored = self.store.value("SELECT token_hash FROM lab.flow_runs WHERE id = %s", (run_id,))
         self.assertNotEqual(stored, token)             # only a hash of the token is kept
 
+    def test_a_run_written_straight_into_the_table_is_not_an_approval(self):
+        """Another lab service shares the database. It must not be able to forge an approval."""
+        import hashlib
+        username = self.hire()
+        forged_token = "token-chosen-by-the-forger"  # secret-scan: allow (a made-up value for the test)
+        forged_run = self.store.value(
+            """INSERT INTO lab.flow_runs (kind, username, approved_by, token_hash)
+               VALUES ('onboarding', %s, 'owner', %s) RETURNING id""",
+            (username, hashlib.sha256(forged_token.encode()).hexdigest()))
+        with self.assertRaises(flows.FlowError):
+            self.flows.step(forged_run, forged_token, "account")
+        # A token signed with a different key is just as useless.
+        with self.assertRaises(flows.FlowError):
+            self.flows.step(forged_run, flows.sign(b"x" * 40, forged_run, "onboarding", username), "account")
+        self.assertIsNone(self.directory.get(username))
+        # And a service without the key cannot start a run at all.
+        import os
+        os.environ.pop("FLOW_APPROVAL_KEY", None)
+        with self.assertRaises(flows.FlowError):
+            flows.start(self.store, "onboarding", username)
+
+    def test_an_archived_odoo_user_is_never_switched_back_on(self):
+        username = self.hire()
+        self.odoo.users[username] = {"id": 7, "active": False, "email": "x"}
+        run_id, token = flows.start(self.store, "onboarding", username, key=KEY)
+        self.flows.step(run_id, token, "account")
+        with self.assertRaises(PermissionError):
+            self.flows.step(run_id, token, "odoo")
+        self.assertFalse(self.odoo.users[username]["active"])
+        self.assertEqual(self.store.value("SELECT status FROM lab.flow_runs WHERE id = %s", (run_id,)), "failed")
+        self.assertEqual(self.store.value("SELECT status FROM lab.staff WHERE username = %s", (username,)), "pending")
+
     def test_onboarding_only_applies_to_someone_announced_and_not_yet_started(self):
         with self.assertRaises(flows.FlowError):
-            flows.start(self.store, "onboarding", self.person())          # already active
+            flows.start(self.store, "onboarding", self.person(), key=KEY)          # already active
         with self.assertRaises(flows.FlowError):
-            flows.start(self.store, "onboarding", "nobody.here")
+            flows.start(self.store, "onboarding", "nobody.here", key=KEY)
 
 
 class Offboarding(FlowTest):
@@ -204,7 +240,7 @@ class Gateway(FlowTest):
 
     def test_the_whole_flow_over_http_as_n8n_calls_it(self):
         username = self.hire()
-        run_id, token = flows.start(self.store, "onboarding", username)
+        run_id, token = flows.start(self.store, "onboarding", username, key=KEY)
         self.assertEqual(self.post("account", run_id, "not-the-token")[0], 403)
         self.assertEqual(self.post("ticket", run_id, token)[0], 403)
         for step in flows.ONBOARDING:
