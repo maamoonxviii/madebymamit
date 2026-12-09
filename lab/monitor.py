@@ -56,6 +56,12 @@ def run_checks(store, cfg, probe=http_ok) -> dict[str, str]:
     month = store.spent_this_month()
     problems["månadsbudget"] = ("" if month < 0.8 * caps["monthly_cap_usd"]
                                 else f"{month:.2f} av {caps['monthly_cap_usd']:.2f} USD använt denna månad")
+    backup_age = store.value(
+        "SELECT extract(epoch FROM now() - max(occurred_at)) / 3600 FROM lab.events WHERE kind = 'backup.completed'")
+    problems["backup"] = ("ingen backup har körts" if backup_age is None
+                          else "" if backup_age < 26 else f"senaste backupen är {backup_age:.0f} timmar gammal")
+    restore = store.one("SELECT passed, tested_at FROM lab.restore_tests ORDER BY id DESC LIMIT 1")
+    problems["återläsningstest"] = "" if restore is None or restore["passed"] else "senaste återläsningstestet misslyckades"
     disk = os.statvfs("/")
     free = disk.f_bavail / disk.f_blocks
     problems["diskutrymme"] = "" if free > 0.10 else f"bara {free:.0%} ledigt diskutrymme"

@@ -1,0 +1,7 @@
+# Company Lab scheduled jobs. Installed as /etc/cron.d/company-lab on the VPS.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Backup every night at 02:40.
+40 2 * * * root /opt/company-lab/tools/backup.sh >> /var/log/company-lab-backup.log 2>&1
+# Restore test on the 1st of every month at 04:10.
+10 4 1 * * root /opt/company-lab/tools/restore_test.sh >> /var/log/company-lab-backup.log 2>&1
