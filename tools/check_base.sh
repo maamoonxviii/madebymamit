@@ -26,7 +26,7 @@ echo "$odoo" | grep -q '"uid": *[0-9]' && bad "odoo still accepts admin/admin" |
 
 # GLPI: read the accounts straight from its database. A default account passes
 # only if its default password no longer matches, or the account is switched off.
-docker compose exec -T glpi php <<'PHP' > /tmp/company-lab-glpi-check 2>&1
+glpi_accounts=$(docker compose exec -T glpi php <<'PHP' 2>&1
 <?php
 $db = new mysqli(getenv('GLPI_DB_HOST'), getenv('GLPI_DB_USER'), getenv('GLPI_DB_PASSWORD'),
                  getenv('GLPI_DB_NAME'), (int) getenv('GLPI_DB_PORT'));
@@ -37,12 +37,12 @@ foreach ($defaults as $name => $password) {
     echo ($open ? 'OPEN ' : 'SHUT ') . $name . "\n";
 }
 PHP
+)
 for name in glpi tech normal post-only; do
-    grep -q "^SHUT $name\$" /tmp/company-lab-glpi-check \
+    printf '%s\n' "$glpi_accounts" | grep -qx "SHUT $name" \
         && ok "glpi default login '$name' no longer works" \
         || bad "glpi default login '$name' still works (or could not be checked)"
 done
-rm -f /tmp/company-lab-glpi-check
 
 installed=$(docker compose exec -T postgres psql -U postgres -d madebymam -tAc \
             "SELECT state FROM ir_module_module WHERE name = 'orderkoll_core'" 2>/dev/null)
