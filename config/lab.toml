@@ -13,9 +13,10 @@ staff = "claude-haiku-5-5"
 it_agent = "claude-haiku-5-5"
 
 [budget]
-# Hard stop. When today's spending (Swedish calendar day) reaches this,
-# no further model call is made until tomorrow.
-daily_cap_usd = 0.10
+# Hard stops. When either is reached, no further model call is made until the
+# next Swedish calendar day or month.
+monthly_cap_usd = 10.00
+daily_cap_usd = 0.50
 
 [sessions]
 # The company is asleep unless a session is running. Nothing is spent while asleep.

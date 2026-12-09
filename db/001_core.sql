@@ -140,6 +140,15 @@ LANGUAGE sql STABLE AS $$
         = (now() AT TIME ZONE 'Europe/Stockholm')::date
 $$;
 
+-- Money spent so far this Swedish calendar month.
+CREATE OR REPLACE FUNCTION lab.spent_this_month_usd() RETURNS numeric
+LANGUAGE sql STABLE AS $$
+    SELECT coalesce(sum(cost_usd), 0)
+    FROM lab.model_calls
+    WHERE date_trunc('month', at AT TIME ZONE 'Europe/Stockholm')
+        = date_trunc('month', now() AT TIME ZONE 'Europe/Stockholm')
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Append-only enforcement.
 -- ---------------------------------------------------------------------------
@@ -176,4 +185,4 @@ REVOKE ALL ON ALL TABLES IN SCHEMA lab FROM PUBLIC;
 GRANT USAGE ON SCHEMA lab TO lab_app, lab_feed;
 GRANT SELECT, INSERT ON lab.events, lab.audit_log, lab.model_calls TO lab_app;
 GRANT SELECT ON lab.public_events TO lab_app, lab_feed;
-GRANT EXECUTE ON FUNCTION lab.spent_today_usd(), lab.audit_first_broken_row() TO lab_app;
+GRANT EXECUTE ON FUNCTION lab.spent_today_usd(), lab.spent_this_month_usd(), lab.audit_first_broken_row() TO lab_app;

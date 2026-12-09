@@ -152,10 +152,13 @@ class CoreTables(unittest.TestCase):
                VALUES ('p01', 'write_ticket', 'm', 900, 200, 0.0002),
                       ('it-agent', 'classify', 'm', 2000, 300, 0.0004);
                INSERT INTO lab.model_calls (at, caller, purpose, model, tokens_in, tokens_out, cost_usd)
-               VALUES (now() - interval '2 days', 'p01', 'write_ticket', 'm', 1, 1, 5)""",
+               VALUES (now() - interval '2 days', 'p01', 'write_ticket', 'm', 1, 1, 5),
+                      (now() - interval '40 days', 'p01', 'write_ticket', 'm', 1, 1, 7)""",
             role="lab_app",
         )
         self.assertEqual(self.sql("SELECT lab.spent_today_usd()", role="lab_app").stdout.strip(), "0.000600")
+        month = float(self.sql("SELECT lab.spent_this_month_usd()", role="lab_app").stdout)
+        self.assertIn(round(month, 4), (0.0006, 5.0006))  # the 2-day-old row may fall in last month
 
 
 if __name__ == "__main__":
