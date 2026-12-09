@@ -198,8 +198,10 @@ Create both in the `Tjanstekonton` OU, with long random passwords, "Password nev
         *Why:* unlocking an account is exactly "set lockoutTime to 0".
   - [ ] On `Anvandare` and `Avslutade`: custom task > only User objects > "Create" and "Delete"
         (what onboarding, and moving a leaver to `Avslutade`, need). Do **not** give Full control.
-  - [ ] On `Anvandare`: custom task > only User objects > write `userAccountControl`
-        (to disable an account) and the name and department attributes.
+  - [ ] On `Anvandare`: custom task > only User objects > read and write `accountExpires`.
+        *Why not `userAccountControl`:* that attribute also holds switches that weaken an
+        account, such as "password not required". Making the account expire shuts a leaver
+        out just as well and gives the service account nothing else.
   - [ ] On `Grupper`: "Modify the membership of a group".
 - [ ] Make sure `svc-itagent` is **not** a member of Domain Admins or any admin group.
 

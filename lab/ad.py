@@ -10,6 +10,7 @@ import os
 import secrets
 import ssl
 import string
+from datetime import datetime, timezone
 
 from ldap3 import ALL_ATTRIBUTES, BASE, MODIFY_ADD, MODIFY_DELETE, MODIFY_REPLACE, SUBTREE, Connection, Server, Tls
 from ldap3.core.exceptions import LDAPBindError, LDAPEntryAlreadyExistsResult, LDAPException
@@ -20,6 +21,24 @@ ACCOUNT_DISABLED = 0x0002
 NORMAL_ACCOUNT = 0x0200
 LOCKED_OUT = 0x0010          # bit in msDS-User-Account-Control-Computed
 IN_CHAIN = "1.2.840.113556.1.4.1941"   # "is a member, directly or through nested groups"
+
+
+def _filetime(moment: datetime) -> int:
+    """Windows counts time in 100-nanosecond steps from the year 1601."""
+    return int((moment.timestamp() + 11644473600) * 10_000_000)
+
+
+def _expired(value) -> bool:
+    """True if an accountExpires value lies in the past. Zero and the maximum both mean "never"."""
+    if value is None:
+        return False
+    if isinstance(value, datetime):
+        return 1602 < value.year < 9000 and value < datetime.now(timezone.utc)
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return False
+    return 0 < number < 9_000_000_000_000_000_000 and number < _filetime(datetime.now(timezone.utc))
 
 
 def random_password(length: int = 24) -> str:
@@ -81,7 +100,7 @@ class AdDirectory:
 
     # -- what the IT agent may read -------------------------------------------------
     def get(self, username: str) -> dict | None:
-        found = self._find(username, ["department", "userAccountControl", "pwdLastSet",
+        found = self._find(username, ["department", "userAccountControl", "pwdLastSet", "accountExpires",
                                       "msDS-User-Account-Control-Computed"])
         if found is None:
             return None
@@ -96,7 +115,8 @@ class AdDirectory:
         return {
             "username": username.lower(),
             "department": first("department", "okänd"),
-            "enabled": not control & ACCOUNT_DISABLED,
+            # Shut out either way: disabled by an administrator, or expired by offboarding.
+            "enabled": not control & ACCOUNT_DISABLED and not _expired(first("accountExpires")),
             "locked": bool(computed & LOCKED_OUT),
             # Active Directory shows "must change at next logon" as a password date of zero (year 1601).
             "must_change_password": changed is None or getattr(changed, "year", 1601) <= 1601,
@@ -127,14 +147,15 @@ class AdDirectory:
         if self._find(username) is None:
             name = " ".join(part.capitalize() for part in username.split("."))
             dn = f"CN={name},OU={department},OU=Anvandare,{self.root}"
-            conn = self._c()
-            conn.add(dn, ["top", "person", "organizationalPerson", "user"], {
+            # Everything is set in the one "add": name, department, a random password
+            # nobody knows, enabled, and "must change password at next logon". The
+            # service account therefore needs no right to edit accounts afterwards.
+            self._c().add(dn, ["top", "person", "organizationalPerson", "user"], {
                 "sAMAccountName": username, "userPrincipalName": f"{username}@corp.madebymam.com",
                 "displayName": name, "givenName": name.split(" ")[0], "sn": name.split(" ")[-1],
-                "department": department, "company": "Madebymam Handel AB (fiktivt)"})
-            conn.extend.microsoft.modify_password(dn, random_password())
-            conn.modify(dn, {"userAccountControl": [(MODIFY_REPLACE, [NORMAL_ACCOUNT])],
-                             "pwdLastSet": [(MODIFY_REPLACE, [0])]})
+                "department": department, "company": "Madebymam Handel AB (fiktivt)",
+                "unicodePwd": f'"{random_password()}"'.encode("utf-16-le"),
+                "userAccountControl": NORMAL_ACCOUNT, "pwdLastSet": 0})
         # People go into their department's role group; the resource groups follow from that.
         self.add_to_group(username, f"Roll-{department}")
         return "account created"
@@ -142,15 +163,15 @@ class AdDirectory:
     def disable_user(self, username: str) -> str:
         dn = self._dn(username)
         conn = self._c()
-        found = self._find(username, ["userAccountControl", "memberOf"])
-        control = int((found.get("userAccountControl") or [NORMAL_ACCOUNT])[0])
-        conn.modify(dn, {"userAccountControl": [(MODIFY_REPLACE, [control | ACCOUNT_DISABLED])]})
+        found = self._find(username, ["memberOf"])
+        # Shut the account out by making it expire now.
+        conn.modify(dn, {"accountExpires": [(MODIFY_REPLACE, [_filetime(datetime.now(timezone.utc))])]})
         for group_dn in found.get("memberOf") or []:
             if group_dn.lower().endswith(f"ou=grupper,{self.root}".lower()):
                 conn.modify(group_dn, {"member": [(MODIFY_DELETE, [dn])]})
-        # Leavers are kept, disabled, in their own OU instead of being deleted.
+        # Leavers are kept, shut out, in their own OU instead of being deleted.
         conn.modify_dn(dn, dn.split(",", 1)[0], new_superior=f"OU=Avslutade,{self.root}")
-        return "account disabled, removed from all groups and moved to Avslutade"
+        return "account expired, removed from all groups and moved to Avslutade"
 
     # -- used by the simulator only ----------------------------------------------------------
     def lock(self, username: str) -> None:

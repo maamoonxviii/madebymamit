@@ -30,8 +30,13 @@ $departments | ForEach-Object { Ensure-OU $_ "OU=Anvandare,$root" }
 # --- Groups: people go in role groups, role groups go in resource groups, -------
 # --- and permissions are given only to resource groups (AGDLP). ------------------
 function Ensure-Group($name, $scope, $description, $ou = 'Grupper') {
-    if (-not (Get-ADGroup -Filter "Name -eq '$name'")) {
+    $existing = Get-ADGroup -Filter "Name -eq '$name'"
+    if (-not $existing) {
         New-ADGroup -Name $name -GroupScope $scope -GroupCategory Security -Path "OU=$ou,$root" -Description $description
+    } elseif ($existing.DistinguishedName -ne "CN=$name,OU=$ou,$root") {
+        # A group found in the wrong OU is moved to where it belongs, so a sensitive
+        # group can never be left behind in an OU the IT agent has rights on.
+        Move-ADObject -Identity $existing.DistinguishedName -TargetPath "OU=$ou,$root"
     }
 }
 foreach ($d in $departments) {
@@ -117,11 +122,11 @@ dsacls $users /I:S /G "${agent}:RPWP;lockoutTime;user" | Out-Null
 foreach ($ou in $users, $left) {
     dsacls $ou /I:T /G "${agent}:CCDC;user" | Out-Null
 }
-# The only attributes it may write on existing accounts: the ones onboarding
-# sets, and the switch that disables an account.
-foreach ($attribute in 'userAccountControl', 'displayName', 'givenName', 'sn', 'department', 'company', 'userPrincipalName') {
-    dsacls $users /I:S /G "${agent}:WP;$attribute;user" | Out-Null
-}
+# The one attribute it may write on an existing account is the expiry date:
+# that is how a leaver is shut out. It may NOT write userAccountControl, which
+# also holds switches that would weaken an account (for example "no password
+# required"). Names and department are set when the account is created.
+dsacls $users /I:S /G "${agent}:RPWP;accountExpires;user" | Out-Null
 # Change who is a member of the groups in the Grupper OU. Grupper-Skyddade is not delegated.
 dsacls $groups /I:S /G "${agent}:RPWP;member;group" | Out-Null
 
