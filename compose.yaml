@@ -287,6 +287,24 @@ services:
       retries: 5
       start_period: 30s
 
+  # Stage 3: handles one website visitor's ticket in a sealed sandbox. It has the
+  # model key and the lab database login, and nothing else: no GLPI, no Active
+  # Directory, no Telegram, no approval key. Only the website's own small server,
+  # on this machine, can reach it.
+  lab-visitor:
+    <<: *lab
+    command: ["visitor"]
+    environment:
+      LAB_DB_PASSWORD: ${LAB_DB_PASSWORD:?set in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: ["127.0.0.1:19090:8090"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
   # Writes the public data files. It logs in to the database with the
   # read-only feed role and can write only to ./feed.
   lab-feed:
@@ -298,7 +316,9 @@ services:
       FEED_DIR: /feed
     volumes:
       - ./config:/app/config:ro
-      - ./feed:/feed
+      - ./docs:/app/docs:ro
+      # Where the website's own small server can read the files.
+      - ${FEED_HOST_DIR:-./feed}:/feed
     healthcheck:
       test: ["CMD", "python", "-m", "lab.run", "alive", "feed"]
       interval: 60s

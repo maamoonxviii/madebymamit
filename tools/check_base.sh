@@ -7,7 +7,7 @@ fail=0
 ok()  { echo "PASS  $1"; }
 bad() { echo "FAIL  $1"; fail=1; }
 
-for service in postgres keycloak glpi-db glpi odoo n8n lab-staff lab-agent lab-approver lab-gateway lab-monitor lab-feed; do
+for service in postgres keycloak glpi-db glpi odoo n8n lab-staff lab-agent lab-approver lab-gateway lab-monitor lab-feed lab-visitor; do
     state=$(docker inspect -f '{{.State.Health.Status}}' "company-lab-$service-1" 2>/dev/null)
     [ "$state" = healthy ] && ok "$service is healthy" || bad "$service is ${state:-missing}"
 done
@@ -55,7 +55,8 @@ case "$tables" in *audit_log*events*model_calls*tickets*) ok "lab tables exist" 
 chain=$(docker compose exec -T postgres psql -U postgres -d lab -tAc "SELECT coalesce(lab.audit_first_broken_row()::text, 'intact')")
 [ "$chain" = intact ] && ok "audit log chain is intact" || bad "audit log chain broken at row $chain"
 
-feed_age=$(( $(date +%s) - $(stat -c %Y feed/meta.json 2>/dev/null || echo 0) ))
+feed_dir=$(grep '^FEED_HOST_DIR=' .env | cut -d= -f2-); feed_dir=${feed_dir:-feed}
+feed_age=$(( $(date +%s) - $(stat -c %Y "$feed_dir/meta.json" 2>/dev/null || echo 0) ))
 [ "$feed_age" -lt 300 ] && ok "public data files are fresh" || bad "public data files are $feed_age seconds old"
 
 flows=$(docker compose exec -T n8n n8n list:workflow 2>/dev/null | grep -c "Madebymam" || true)

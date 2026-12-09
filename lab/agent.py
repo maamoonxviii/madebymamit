@@ -106,7 +106,7 @@ class Outcome:
 
 class Agent:
     def __init__(self, *, store, cfg, model, tickets, directory, notify_owner=None, name="it-agent",
-                 count_account_actions=None):
+                 count_account_actions=None, visitor=None):
         self.store, self.cfg, self.model = store, cfg, model
         self.tickets, self.directory = tickets, directory
         self.notify_owner = notify_owner or (lambda **_: None)
@@ -115,10 +115,15 @@ class Agent:
         # The 50-ticket test supplies its own count, so that two test runs on
         # the same day do not trip the per-person daily limit for each other.
         self._count_account_actions = count_account_actions or self._account_actions_today
+        # (username, department) of a sandbox requester who is not in the staff register.
+        self._visitor = visitor
 
     # -- what the model is shown -------------------------------------------
     def _facts(self, ticket) -> tuple[Requester, str]:
         staff = self.store.one("SELECT * FROM lab.staff WHERE username = %s", (ticket.requester,))
+        if staff is None and self._visitor and ticket.requester == self._visitor[0]:
+            staff = {"full_name": "Ny Medarbetare", "role": "Kundtjänstmedarbetare (första veckan)",
+                     "department": self._visitor[1], "status": "active"}
         account = self.directory.get(ticket.requester)
         department = (staff or {}).get("department") or (account or {}).get("department") or "okänd"
         requester = Requester(ticket.requester, department,
@@ -272,10 +277,10 @@ class Agent:
     def _account_actions_today(self, target: str) -> int:
         return self.store.value(
             """SELECT count(*) FROM lab.audit_log
-               WHERE target = %s AND result = 'ok' AND actor <> %s
+               WHERE target = %s AND result = 'ok' AND actor <> ALL (%s)
                  AND tool IN ('ad.reset_password', 'ad.unlock_account')
                  AND (at AT TIME ZONE 'Europe/Stockholm')::date
-                   = (now() AT TIME ZONE 'Europe/Stockholm')::date""", (target, policy.EVAL_ACTOR))
+                   = (now() AT TIME ZONE 'Europe/Stockholm')::date""", (target, policy.SANDBOX_ACTORS))
 
     def _model_problem(self, ticket, reason: str) -> Outcome:
         audit_id = self.store.audit(requested_by=ticket.requester, actor=self.name, ticket_ref=ticket.ref,

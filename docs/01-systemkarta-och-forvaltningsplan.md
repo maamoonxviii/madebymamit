@@ -53,7 +53,8 @@ Senast uppdaterad: 2026-12-09. Förvaltare: IT-ansvarig (labbets ägare).
 | `lab-approver` | Labbtjänst | egen kod | Tar emot IT-ansvarigs godkännanden via Telegram | databasen `lab` |
 | `lab-gateway` | Labbtjänst | egen kod | Utför stegen i onboarding/offboarding åt n8n | databasen `lab` |
 | `lab-monitor` | Labbtjänst | egen kod | Övervakning, larm, veckorapport, veckotest | databasen `lab` |
-| `lab-feed` | Labbtjänst | egen kod | Skriver publika datafiler (endast läsrätt) | mappen `feed/` |
+| `lab-feed` | Labbtjänst | egen kod | Skriver publika datafiler (endast läsrätt) | en mapp som webbplatsens server kan läsa |
+| `lab-visitor` | Labbtjänst | egen kod | Hanterar en webbplatsbesökares ärende i en avskild sandlåda | databasen `lab` (endast antal, ingen text) |
 
 Utanför Docker:
 

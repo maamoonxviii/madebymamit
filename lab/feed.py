@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +25,31 @@ def _plain(value):
     if hasattr(value, "is_finite"):  # Decimal
         return float(value)
     raise TypeError(type(value).__name__)
+
+
+# The documents that are published. The Windows checklist is left out: it holds
+# addresses and port numbers that have no place on a public page.
+PUBLISHED_DOCS = ["01-systemkarta-och-forvaltningsplan.md", "02-informationsklassning-och-riskanalys.md",
+                  "03-registerforteckning-gdpr.md", "rutiner/onboarding.md", "rutiner/offboarding.md",
+                  "rutiner/backup-och-aterlasning.md", "rutiner/incidenthantering.md",
+                  "rutiner/andringshantering.md", "andringslogg.md"]
+NOT_PUBLIC = re.compile(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b")   # network addresses are blanked
+
+
+def documents() -> list[dict]:
+    folder = Path(os.environ.get("DOCS_DIR", "/app/docs"))
+    found = []
+    names = PUBLISHED_DOCS + sorted(f"incidenter/{p.name}" for p in (folder / "incidenter").glob("2*.md")) \
+        if folder.exists() else []
+    for name in names:
+        path = folder / name
+        if not path.exists():
+            continue
+        text = NOT_PUBLIC.sub("[adress]", path.read_text("utf-8"))
+        title = next((line[2:].strip() for line in text.splitlines() if line.startswith("# ")), name)
+        kind = "incident" if name.startswith("incidenter/") else "routine" if name.startswith("rutiner/") else "document"
+        found.append({"id": name[:-3].replace("/", "-"), "kind": kind, "title": title, "text": text})
+    return found
 
 
 def build(store, cfg) -> dict[str, object]:
@@ -54,8 +80,10 @@ def build(store, cfg) -> dict[str, object]:
                            "attacks": store.rows("SELECT * FROM lab.scorecard_attacks ORDER BY run_id DESC, technique LIMIT 80"),
                            "attack_attempts": store.rows("SELECT * FROM lab.attack_results ORDER BY run_id DESC, case_id LIMIT 240"),
                            "sabotage": store.rows("SELECT * FROM lab.scorecard_sabotage ORDER BY fault"),
-                           "sabotage_runs": store.rows("SELECT * FROM lab.feed_sabotage ORDER BY id DESC LIMIT 40")},
+                           "sabotage_runs": store.rows("SELECT * FROM lab.feed_sabotage ORDER BY id DESC LIMIT 40"),
+                           "visitors": store.rows("SELECT * FROM lab.scorecard_visitors ORDER BY day DESC LIMIT 30")},
         "staff.json": {"staff": staff},
+        "docs.json": {"documents": documents()},
     }
 
 

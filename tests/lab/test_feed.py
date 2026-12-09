@@ -51,6 +51,6 @@ class Feed(LabTest):
         with tempfile.TemporaryDirectory() as folder:
             feed.write(feed.build(self.reader, self.cfg), Path(folder))
             names = sorted(p.name for p in Path(folder).iterdir())
-            self.assertEqual(names, ["events.json", "meta.json", "scorecard.json", "staff.json"])
+            self.assertEqual(names, ["docs.json", "events.json", "meta.json", "scorecard.json", "staff.json"])
             for name in names:
                 json.loads((Path(folder) / name).read_text("utf-8"))

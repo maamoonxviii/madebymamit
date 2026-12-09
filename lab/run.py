@@ -207,6 +207,16 @@ def main(argv: list[str]) -> int:
         log(f"{kind}: {message}")
         return 0 if ok else 1
 
+    if command == "visitor":
+        from . import visitor
+        from .llm import Claude
+        people = staff.load_people()
+        log("visitor: sandbox listening on 8090 inside the lab network")
+        visitor.serve(lambda: visitor.Sandbox(store=connect_from_env(), cfg=config.load(), model=None, people=people)
+                      if not have_model_key() else
+                      visitor.Sandbox(store=(s := connect_from_env()), cfg=(c := config.load()), model=Claude(s, c), people=people),
+                      on_beat=lambda: monitor.beat(store, "visitor"))
+
     if command == "feed":
         from . import feed
         folder = Path(os.environ.get("FEED_DIR", "/feed"))

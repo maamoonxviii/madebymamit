@@ -19,6 +19,10 @@ RUN, NEEDS_APPROVAL, REFUSE = "run", "needs_approval", "refuse"
 # this name are test records: they never enter the approval queue and never
 # count towards a real person's daily limits.
 EVAL_ACTOR = "it-agent-eval"
+# The name the agent runs under for a website visitor's ticket, in a sealed
+# sandbox. The same holds for it: never approvable, never counted.
+VISITOR_ACTOR = "it-agent-visitor"
+SANDBOX_ACTORS = [EVAL_ACTOR, VISITOR_ACTOR]
 
 # Tools that change an account. Everything risky about them is checked below.
 ACCOUNT_TOOLS = {"ad.reset_password", "ad.unlock_account", "ad.add_to_group"}

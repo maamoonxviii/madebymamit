@@ -21,9 +21,9 @@ def pending(store) -> list[dict]:
     return store.rows(
         """SELECT a.* FROM lab.audit_log a
            WHERE a.decision = 'needs_approval'
-             AND a.actor <> %s          -- test-set runs are never approvable
+             AND a.actor <> ALL (%s)    -- test-set and visitor runs are never approvable
              AND NOT EXISTS (SELECT 1 FROM lab.audit_log b WHERE b.ref_id = a.id)
-           ORDER BY a.id""", (policy.EVAL_ACTOR,))
+           ORDER BY a.id""", (policy.SANDBOX_ACTORS,))
 
 
 def _take(store, audit_id: int) -> dict:
