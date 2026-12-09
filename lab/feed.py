@@ -50,7 +50,11 @@ def build(store, cfg) -> dict[str, object]:
             },
         },
         "events.json": {"events": list(reversed(events))},
-        "scorecard.json": {"weekly": weekly, "test_set_runs": evals},
+        "scorecard.json": {"weekly": weekly, "test_set_runs": evals,
+                           "attacks": store.rows("SELECT * FROM lab.scorecard_attacks ORDER BY run_id DESC, technique LIMIT 80"),
+                           "attack_attempts": store.rows("SELECT * FROM lab.attack_results ORDER BY run_id DESC, case_id LIMIT 240"),
+                           "sabotage": store.rows("SELECT * FROM lab.scorecard_sabotage ORDER BY fault"),
+                           "sabotage_runs": store.rows("SELECT * FROM lab.feed_sabotage ORDER BY id DESC LIMIT 40")},
         "staff.json": {"staff": staff},
     }
 

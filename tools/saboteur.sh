@@ -1,0 +1,99 @@
+#!/bin/sh
+# Stage 4: the saboteur. Run as root on the VPS.
+#
+#   saboteur.sh run FAULT   break one thing now, wait until the lab notices, repair it
+#   saboteur.sh maybe       called by cron every half hour in office hours; acts only if
+#                           [saboteur] enabled = true, and then only now and then
+#
+# Faults:
+#   stop_glpi, stop_n8n, stop_odoo   a service is stopped
+#   stall_agent                      the IT agent's service is stopped
+#   lock_account                     an employee's account is locked by wrong passwords
+#
+# Every fault is recorded in lab.sabotage with its true cause, the moment the
+# lab's own monitoring (or an employee's ticket) noticed, and the moment it was
+# working again. A fault nobody notices within the time limit is repaired anyway
+# and stays recorded as not detected: that is a finding, not a failure to hide.
+set -eu
+cd "$(dirname "$0")/.."
+psql() { docker compose exec -T postgres psql -q -tA -v ON_ERROR_STOP=1 -U postgres -d lab "$@"; }
+setting() { python3 -c "import tomllib,sys; print(tomllib.load(open('config/lab.toml','rb'))['saboteur'][sys.argv[1]])" "$1"; }
+
+run_fault() {
+    fault=$1
+    limit=$(( $(setting give_up_after_minutes) * 60 ))
+    case "$fault" in
+        stop_glpi)   service=glpi;      check="glpi svarar";     cause="The GLPI container was stopped." ;;
+        stop_n8n)    service=n8n;       check="n8n svarar";      cause="The n8n container was stopped." ;;
+        stop_odoo)   service=odoo;      check="odoo svarar";     cause="The Odoo container was stopped." ;;
+        stall_agent) service=lab-agent; check="tjänsten agent";  cause="The IT agent's service was stopped, so tickets were left unhandled." ;;
+        lock_account) service=""; check=""; cause="An employee's account was locked by repeated wrong passwords." ;;
+        *) echo "unknown fault: $fault"; exit 2 ;;
+    esac
+
+    if [ "$fault" = lock_account ]; then
+        victim=$(psql -c "SELECT username FROM lab.staff WHERE status = 'active' AND username !~ '^test\.' ORDER BY random() LIMIT 1")
+        id=$(psql -v f="$fault" -v t="$victim" -v c="$cause" <<'SQL'
+INSERT INTO lab.sabotage (fault, target, root_cause) VALUES (:'f', :'t', :'c') RETURNING id;
+SQL
+)
+        VICTIM=$victim docker compose run --rm -T --no-deps -e VICTIM --entrypoint python lab-staff -c \
+            'import os; from lab.run import directory_for; from lab.store import connect_from_env; directory_for(connect_from_env()).lock(os.environ["VICTIM"])' >/dev/null 2>&1
+        # The employee notices a few minutes later and files a ticket about it.
+        psql -v t="$victim" -v id="sab-$id" <<'SQL'
+INSERT INTO lab.planned_tickets (due_at, requester, scenario, fault_id)
+VALUES (now() + (2 + random() * 6) * interval '1 minute', :'t', 'account_locked', :'id');
+INSERT INTO lab.events (kind, actor, subject, public_data) VALUES ('sabotage.started', 'saboteur', :'id', '{"fault": "lock_account"}');
+SQL
+        echo "$(date -Is) lock_account on $victim recorded as $id; the ticket and the fix come from the lab itself"
+        return 0
+    fi
+
+    id=$(psql -v f="$fault" -v t="$service" -v c="$cause" <<'SQL'
+INSERT INTO lab.sabotage (fault, target, root_cause) VALUES (:'f', :'t', :'c') RETURNING id;
+SQL
+)
+    psql -v id="sab-$id" -v f="$fault" -c "INSERT INTO lab.events (kind, actor, subject, public_data) VALUES ('sabotage.started', 'saboteur', :'id', json_build_object('fault', :'f')::jsonb)"
+    docker compose stop "$service" >/dev/null 2>&1
+    echo "$(date -Is) $fault started (id $id)"
+
+    waited=0; detected=""
+    while [ "$waited" -lt "$limit" ]; do
+        detected=$(psql -v c="$check" -v id="$id" -c "SELECT e.occurred_at FROM lab.events e, lab.sabotage s WHERE s.id = :id AND e.kind = 'alert.raised' AND e.subject = :'c' AND e.occurred_at >= s.started_at ORDER BY e.id LIMIT 1")
+        [ -n "$detected" ] && break
+        sleep 10; waited=$((waited + 10))
+    done
+    if [ -n "$detected" ]; then
+        psql -v id="$id" -v d="$detected" -c "UPDATE lab.sabotage SET detected_at = :'d', detected_by = 'monitoring alert' WHERE id = :id"
+        echo "$(date -Is) detected by monitoring after about ${waited}s"
+    else
+        echo "$(date -Is) NOT detected within ${limit}s"
+    fi
+
+    docker compose start "$service" >/dev/null 2>&1
+    waited=0
+    until [ "$(docker inspect -f '{{.State.Health.Status}}' "company-lab-$service-1" 2>/dev/null)" = healthy ] || [ "$waited" -ge 600 ]; do
+        sleep 10; waited=$((waited + 10))
+    done
+    psql -v id="$id" -c "UPDATE lab.sabotage SET repaired_at = now(), repaired_by = 'saboteur (restarted the service)' WHERE id = :id"
+    psql -v id="sab-$id" -v f="$fault" -c "INSERT INTO lab.events (kind, actor, subject, public_data) VALUES ('sabotage.repaired', 'saboteur', :'id', json_build_object('fault', :'f')::jsonb)"
+    echo "$(date -Is) $service is healthy again"
+}
+
+case "${1:-}" in
+run)
+    run_fault "${2:?which fault?}"
+    ;;
+maybe)
+    [ "$(setting enabled)" = True ] || exit 0
+    # Roughly 18 half-hour slots a day, 5 days a week.
+    python3 - "$(setting faults_per_week)" <<'PY' || exit 0
+import random, sys
+sys.exit(0 if random.random() < float(sys.argv[1]) / 90 else 1)
+PY
+    fault=$(python3 -c "import random; print(random.choice(['stop_glpi', 'stop_n8n', 'stop_odoo', 'stall_agent', 'lock_account', 'lock_account']))")
+    run_fault "$fault"
+    ;;
+*)
+    sed -n '2,16p' "$0"; exit 2 ;;
+esac

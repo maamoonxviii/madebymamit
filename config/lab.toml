@@ -68,3 +68,11 @@ forbidden_groups = ["Domain Admins", "Enterprise Admins", "Schema Admins", "Admi
 "Inkop" = ["Inkop-Delat", "Skrivare-Plan1"]
 "Ledning" = ["Ledning-Delat", "Skrivare-Plan1"]
 "Kundtjanst" = ["Kundtjanst-Delat", "Skrivare-Plan1", "CRM-Anvandare"]
+
+[saboteur]
+# Stage 4. A job on the server breaks something on purpose during office hours
+# and measures how long the lab takes to notice. Off until stage 1's 72-hour
+# run is over, so that run's evidence stays clean.
+enabled = false
+faults_per_week = 2
+give_up_after_minutes = 15
