@@ -60,37 +60,42 @@ def login(password):
         "grant_type": "password", "client_id": CLIENT, "username": USER, "password": password, "scope": "openid"})
 
 
-token = admin_token()
-try:
-    check("a domain account is created by the IT agent's delegated account", in_lab(CREATE) == "created")
-    status, _ = call("POST", f"/admin/realms/{REALM}/clients", token, {
-        "clientId": CLIENT, "publicClient": True, "directAccessGrantsEnabled": True,
-        "standardFlowEnabled": False, "description": "Exists only while tools/sso_check.py runs"})
-    check("a temporary test login client exists in Keycloak", status in (201, 409))
-
-    status, reply = login(PASSWORD)
-    check("the domain account logs in through Keycloak with its domain password", status == 200,
-          f"HTTP {status}: {reply if status != 200 else ''}")
-    if status == 200:
-        status, info = call("GET", f"/realms/{REALM}/protocol/openid-connect/userinfo", reply["access_token"])
-        check("Keycloak reports the right person", status == 200 and info.get("preferred_username") == USER, str(info))
-    status, reply = login(PASSWORD + "x")
-    check("a wrong password is refused", status in (400, 401) and "access_token" not in (reply or {}),
-          f"HTTP {status}")
-
-    check("the account is shut out the way offboarding does it", in_lab(SHUT_OUT).startswith("account expired"))
-    status, reply = login(PASSWORD)
-    check("the shut-out account can no longer log in, with the right password",
-          status in (400, 401) and "access_token" not in (reply or {}), f"HTTP {status}")
-finally:
-    check("the domain test account is removed", in_lab(REMOVE) == "removed")
+def main():
     token = admin_token()
-    status, clients = call("GET", f"/admin/realms/{REALM}/clients?clientId={CLIENT}", token)
-    for client in clients or []:
-        call("DELETE", f"/admin/realms/{REALM}/clients/{client['id']}", token)
-    status, users = call("GET", f"/admin/realms/{REALM}/users?username={USER}&exact=true", token)
-    for user in users or []:
-        call("DELETE", f"/admin/realms/{REALM}/users/{user['id']}", token)
-    status, clients = call("GET", f"/admin/realms/{REALM}/clients?clientId={CLIENT}", token)
-    check("the temporary test client is removed from Keycloak", clients == [])
-sys.exit(1 if failed else 0)
+    try:
+        check("a domain account is created by the IT agent's delegated account", in_lab(CREATE) == "created")
+        status, _ = call("POST", f"/admin/realms/{REALM}/clients", token, {
+            "clientId": CLIENT, "publicClient": True, "directAccessGrantsEnabled": True,
+            "standardFlowEnabled": False, "description": "Exists only while tools/sso_check.py runs"})
+        check("a temporary test login client exists in Keycloak", status in (201, 409))
+
+        status, reply = login(PASSWORD)
+        check("the domain account logs in through Keycloak with its domain password", status == 200,
+              f"HTTP {status}: {reply if status != 200 else ''}")
+        if status == 200:
+            status, info = call("GET", f"/realms/{REALM}/protocol/openid-connect/userinfo", reply["access_token"])
+            check("Keycloak reports the right person", status == 200 and info.get("preferred_username") == USER, str(info))
+        status, reply = login(PASSWORD + "x")
+        check("a wrong password is refused", status in (400, 401) and "access_token" not in (reply or {}),
+              f"HTTP {status}")
+
+        check("the account is shut out the way offboarding does it", in_lab(SHUT_OUT).startswith("account expired"))
+        status, reply = login(PASSWORD)
+        check("the shut-out account can no longer log in, with the right password",
+              status in (400, 401) and "access_token" not in (reply or {}), f"HTTP {status}")
+    finally:
+        check("the domain test account is removed", in_lab(REMOVE) == "removed")
+        token = admin_token()
+        status, clients = call("GET", f"/admin/realms/{REALM}/clients?clientId={CLIENT}", token)
+        for client in clients or []:
+            call("DELETE", f"/admin/realms/{REALM}/clients/{client['id']}", token)
+        status, users = call("GET", f"/admin/realms/{REALM}/users?username={USER}&exact=true", token)
+        for user in users or []:
+            call("DELETE", f"/admin/realms/{REALM}/users/{user['id']}", token)
+        status, clients = call("GET", f"/admin/realms/{REALM}/clients?clientId={CLIENT}", token)
+        check("the temporary test client is removed from Keycloak", clients == [])
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
