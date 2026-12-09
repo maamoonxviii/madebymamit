@@ -1,0 +1,39 @@
+# Runs once, at the first logon after Windows is installed.
+# Gives the server its fixed address and opens one management door: SSH with a
+# key, reachable from the VM host (10.77.0.1) and from nowhere else.
+$ErrorActionPreference = 'Stop'
+Start-Transcript -Path C:\firstboot.log
+
+# A domain controller must always be found at the same address.
+$nic = Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1
+New-NetIPAddress -InterfaceIndex $nic.ifIndex -IPAddress 10.77.0.10 -PrefixLength 24 -DefaultGateway 10.77.0.1 | Out-Null
+Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ServerAddresses 9.9.9.9, 1.1.1.1
+
+# OpenSSH Server ships with Windows Server 2025 but is switched off.
+if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+    Add-WindowsCapability -Online -Name 'OpenSSH.Server~~~~0.0.1.0' | Out-Null
+}
+Start-Service sshd          # the first start creates C:\ProgramData\ssh
+Stop-Service sshd
+
+# Key only, no passwords. For administrators the key file must be readable by
+# Administrators and SYSTEM only, or sshd ignores it.
+$keys = 'C:\ProgramData\ssh\administrators_authorized_keys'
+Set-Content -Path $keys -Value '@@HOST_PUBLIC_KEY@@' -Encoding ascii
+icacls $keys /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F' | Out-Null
+$config = 'C:\ProgramData\ssh\sshd_config'
+(Get-Content $config) -replace '^#?PasswordAuthentication .*', 'PasswordAuthentication no' | Set-Content $config
+New-Item -Path 'HKLM:\SOFTWARE\OpenSSH' -Force | Out-Null
+New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -PropertyType String -Force `
+    -Value 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' | Out-Null
+
+# The built-in rule would allow SSH from anywhere on a private network. Replace
+# it with one that names the VM host as the only allowed caller.
+Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue | Disable-NetFirewallRule
+New-NetFirewallRule -Name 'lab-ssh-from-host' -DisplayName 'SSH from the VM host only' -Direction Inbound `
+    -Protocol TCP -LocalPort 22 -RemoteAddress 10.77.0.1 -Action Allow -Profile Any | Out-Null
+
+Set-Service sshd -StartupType Automatic
+Start-Service sshd
+Set-Content -Path C:\firstboot.done -Value (Get-Date -Format o)
+Stop-Transcript

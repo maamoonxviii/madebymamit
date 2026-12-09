@@ -54,6 +54,14 @@ def save_glpi_users(store, admin, people) -> int:
     return len(users)
 
 
+def directory_for(store):
+    """The directory in use: Active Directory when it is configured, otherwise the stand-in."""
+    if os.environ.get("AD_HOST"):
+        from .ad import AdDirectory
+        return AdDirectory()
+    return SimDirectory(store)
+
+
 def have_model_key() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
@@ -165,7 +173,7 @@ def main(argv: list[str]) -> int:
     command = argv[0] if argv else ""
     cfg = config.load()
     store = connect_from_env()
-    directory = SimDirectory(store)
+    directory = directory_for(store)
 
     if command == "alive":
         if argv[1] == "feed":   # the feed's login cannot write a heartbeat; its file is the sign of life
@@ -185,7 +193,7 @@ def main(argv: list[str]) -> int:
 
         def flows_for_request():
             request_store = connect_from_env()
-            return _Closing(Flows(store=request_store, cfg=cfg, directory=SimDirectory(request_store),
+            return _Closing(Flows(store=request_store, cfg=cfg, directory=directory_for(request_store),
                                   odoo=odoo, glpi=_SavingGlpi(glpi_as("GLPI_ADMIN"), request_store)),
                             request_store, lock)
 

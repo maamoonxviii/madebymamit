@@ -152,8 +152,12 @@ class Flows:
         groups = self._groups_for(person["department"])
         existed = self.directory.get(person["username"]) is not None
         self.directory.create_user(person["username"], person["department"], groups)
-        for group in groups:
-            self.directory.add_to_group(person["username"], group)
+        if self.directory.kind == "stand-in":
+            for group in groups:
+                self.directory.add_to_group(person["username"], group)
+        # In Active Directory the person joins the department's role group, and the
+        # shared-folder group follows from that through nesting.
+        groups = [g for g in (self.directory.get(person["username"]) or {}).get("groups", groups)]
         return {"account": person["username"], "groups": groups, "created": not existed,
                 "directory": self.directory.kind}
 

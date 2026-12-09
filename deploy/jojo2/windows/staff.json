@@ -1,0 +1,86 @@
+[
+ {
+  "username": "karin.holm",
+  "full_name": "Karin Holm",
+  "role": "VD",
+  "department": "Ledning",
+  "manager": null
+ },
+ {
+  "username": "lars.wikstrom",
+  "full_name": "Lars Wikström",
+  "role": "Ekonomichef",
+  "department": "Ledning",
+  "manager": "karin.holm"
+ },
+ {
+  "username": "anna.berg",
+  "full_name": "Anna Berg",
+  "role": "Redovisningsekonom",
+  "department": "Ekonomi",
+  "manager": "lars.wikstrom"
+ },
+ {
+  "username": "johan.nyberg",
+  "full_name": "Johan Nyberg",
+  "role": "Ekonomiassistent",
+  "department": "Ekonomi",
+  "manager": "lars.wikstrom"
+ },
+ {
+  "username": "sara.lindqvist",
+  "full_name": "Sara Lindqvist",
+  "role": "Säljchef",
+  "department": "Salj",
+  "manager": "karin.holm"
+ },
+ {
+  "username": "erik.lund",
+  "full_name": "Erik Lund",
+  "role": "Säljare",
+  "department": "Salj",
+  "manager": "sara.lindqvist"
+ },
+ {
+  "username": "maja.sandberg",
+  "full_name": "Maja Sandberg",
+  "role": "Innesäljare",
+  "department": "Salj",
+  "manager": "sara.lindqvist"
+ },
+ {
+  "username": "oskar.hedlund",
+  "full_name": "Oskar Hedlund",
+  "role": "Inköpare",
+  "department": "Inkop",
+  "manager": "lars.wikstrom"
+ },
+ {
+  "username": "nils.forsberg",
+  "full_name": "Nils Forsberg",
+  "role": "Lagerchef",
+  "department": "Lager",
+  "manager": "karin.holm"
+ },
+ {
+  "username": "elin.strand",
+  "full_name": "Elin Strand",
+  "role": "Lagermedarbetare",
+  "department": "Lager",
+  "manager": "nils.forsberg"
+ },
+ {
+  "username": "petra.axelsson",
+  "full_name": "Petra Axelsson",
+  "role": "Kundtjänstansvarig",
+  "department": "Kundtjanst",
+  "manager": "sara.lindqvist"
+ },
+ {
+  "username": "david.ekman",
+  "full_name": "David Ekman",
+  "role": "Kundtjänstmedarbetare",
+  "department": "Kundtjanst",
+  "manager": "petra.axelsson"
+ }
+]

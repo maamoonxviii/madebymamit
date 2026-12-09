@@ -21,12 +21,11 @@ install_vm() {  # $1 = operating system hint
         --memory 4096 --vcpus 2 --cpu host-passthrough \
         --osinfo "$1" \
         --boot uefi \
-        --tpm backend.type=emulator,backend.version=2.0,model=tpm-crb \
         --disk "path=$DISK,size=60,format=qcow2,bus=sata" \
         --cdrom "$ISO" \
         --network network=companylab,model=e1000e \
         --graphics vnc,listen=127.0.0.1,port=5910 \
-        --video qxl \
+        --video vga \
         --autostart \
         --noautoconsole
 }

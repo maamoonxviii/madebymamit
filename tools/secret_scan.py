@@ -42,8 +42,8 @@ ASSIGNMENT = re.compile(
     """
 )
 # Not secrets: placeholders, references to the environment, and code that
-# computes a value (a function call) rather than containing one.
-PLACEHOLDER = re.compile(r"(?i)(change[_\-]?me|example|placeholder|your[_\-]|xxx|\$\{|<[^>]+>|^env\b|getenv|environ|\()")
+# computes a value (a function call) rather than containing one, and file paths.
+PLACEHOLDER = re.compile(r"(?i)(change[_\-]?me|example|placeholder|your[_\-]|xxx|\$\{|<[^>]+>|^env\b|getenv|environ|\(|^/[a-z])")
 
 ALLOW_MARK = "secret-scan: allow"
 
