@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Membership of this group allows exactly the two operations in
+         models/res_users.py. It grants no menus and no access to any data. -->
+    <record id="group_integration" model="res.groups">
+        <field name="name">Lab onboarding integration</field>
+    </record>
+</odoo>

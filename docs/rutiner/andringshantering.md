@@ -29,6 +29,7 @@ små steg, och varje steg har ett godkännandetest som skrivs innan steget byggs
 | Databasens struktur | Ny numrerad fil i `db/`. Ta en säkerhetskopia först |
 | Brandväggsregler på jojo2 | Kör `test_walls.sh` före och efter |
 | Uppdatering av containeravbilder | En i taget. Ta en säkerhetskopia först. Kontrollera hälsokontrollen efteråt |
+| Nytt konto eller ny grupp med rätt att "hantera" något | Prova vad kontot faktiskt kan göra innan det tas i bruk. Provet får bara röra ofarliga fält och ska kunna återställa sig självt |
 
 ## Att backa en ändring
 

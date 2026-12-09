@@ -32,7 +32,7 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | Odoo-inloggning via Keycloak (OpenID Connect); automatisk kontoskapning avstängd | `tools/sso_odoo.py check`, 9 kontroller |
 | GLPI-inloggning via Keycloak (SAML) med tillägget samlSSO 1.4.1 | `tools/sso_glpi.py check`, 8 kontroller |
 | Alla personalkonton har fått en e-postadress under `madebymam.example` | Krävs av samlSSO |
-| Eget Odoo-konto `lab-integration` för onboardingflödet i stället för administratören | `tools/odoo_integration.py`; `tools/flows_itest.sh` mot Active Directory, 18 kontroller |
+| Eget Odoo-konto `lab-integration` för onboardingflödet, utan egna rättigheter, och tillägget `lab_onboarding` med två åtgärder | `tools/odoo_integration.py`, 10 kontroller; `tools/flows_itest.sh` mot Active Directory |
 | Provkörning av hela kedjan med riktig modell, GLPI och Active Directory | `tools/preflight.sh`: 4 ärenden, alla rätt, 0,0013 USD |
 | Domänkontrollanten hämtar tid från publika tidsservrar | `w32tm /query /source` |
 | Windows hälsokontroll (`dcdiag`) | 26 godkända, 2 underkända (DFSREvent, SystemLog). Båda bygger på händelseloggen från de första timmarna efter installationen. Ska köras om efter ett dygn |
@@ -63,6 +63,8 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | IT-agentens konto i domänen hade full kontroll över användarkonton och kunde ändra känsliga grupper | Säkerhetsgranskning, innan domänen byggdes | Enskilda rättigheter i stället för full kontroll; känsliga grupper i en egen OU utan delegering; provat mot riktig domän |
 | Windows-installationen hängde sig vid första omstarten och upptäcktes först efter cirka 20 minuter | Bevakningen hade tappat anslutningen | Vakthund på värden som startar om den virtuella maskinen vid stillastående disk |
 | PowerShell-skript med å, ä, ö gick inte att läsa in på servern | Körning | Skripten skickas med UTF-8-markering |
+| Det första integrationskontot i Odoo ("hantera användare") kunde befordra sig självt till systemadministratör och byta administratörens lösenord | Säkerhetsgranskning, bekräftat med prov i drift | Ersatt med ett konto utan egna rättigheter och ett eget tillägg med två åtgärder |
+| **Mitt prov av ovanstående bytte Odoo-administratörens lösenord i drift till ett känt provvärde** | Provet självt | Lösenordet återställdes från `.env` inom en minut och provvärdet kontrollerades som ogiltigt. Provet använder numera ett ofarligt fält |
 | Odoo skapade automatiskt ett konto åt vilket giltigt företagskonto som helst | `tools/sso_odoo.py check` | Registrering satt till endast inbjudan; kontrollen provar det varje gång |
 | En arkiverad Odoo-användare aktiverades igen av onboarding | Säkerhetsgranskning | Flödet stoppar och lämnar till IT-ansvarig; test |
 | Ett avslutat godkännande kunde återupplivas genom att ändra en tabellrad | Säkerhetsgranskning | Giltighetstiden ingår i signaturen; avslut läses ur granskningsloggen; test |

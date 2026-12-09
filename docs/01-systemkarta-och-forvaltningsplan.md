@@ -46,7 +46,7 @@ Senast uppdaterad: 2026-12-09. Förvaltare: IT-ansvarig (labbets ägare).
 | `keycloak` | Keycloak | 26.8 | Enkel inloggning (SSO) mot Active Directory, för Odoo (OIDC) och GLPI (SAML) | databasen `keycloak` |
 | `glpi-db` | MariaDB | 11.4 | Databas för GLPI | volymen `glpi-db` |
 | `glpi` | GLPI | 12.0 | Ärendehantering och inventarieregister. Tillägget samlSSO 1.4.1 för SAML-inloggning | `glpi-db`, volymen `glpi` |
-| `odoo` | Odoo Community | 20.0 | Affärssystem med modulen Orderkoll | databasen `madebymam`, volymen `odoo` |
+| `odoo` | Odoo Community | 20.0 | Affärssystem med modulen Orderkoll och labbets eget tillägg `lab_onboarding` | databasen `madebymam`, volymen `odoo` |
 | `n8n` | n8n | 2.42 | Integrationsflöden: onboarding och offboarding | databasen `n8n`, volymen `n8n` |
 | `lab-staff` | Labbtjänst | egen kod | Simulerad personal som skriver ärenden | databasen `lab` |
 | `lab-agent` | Labbtjänst | egen kod | IT-agenten: klassar och löser rutinärenden | databasen `lab` |
@@ -96,7 +96,7 @@ Detta ska stå här så länge det gäller:
 | `lab-approver`, `lab-monitor` | Telegram (`@cccidk_bot`) | HTTPS utåt | Godkännanden och larm |
 | `lab-approver` | n8n | Webhook inom Docker-nätverket | Starta godkänt flöde |
 | n8n | `lab-gateway` | HTTP inom Docker-nätverket, signerad körningsnyckel | Utföra ett steg i taget |
-| `lab-gateway` | Odoo | XML-RPC, kontot `lab-integration` (får hantera användare, är inte systemadministratör) | Skapa och arkivera användare |
+| `lab-gateway` | Odoo | XML-RPC, kontot `lab-integration`. Kontot har inga egna rättigheter; tillägget `lab_onboarding` ger det exakt två åtgärder | Skapa en anställds användare, arkivera en anställds användare |
 | `lab-gateway` | GLPI | REST-API, administratörskontot | Skapa användare, registrera utrustning, välkomstärende |
 | `lab-feed` | Fil på disk | Endast läsrätt i databasen | Publika data, envägs |
 | Keycloak | Active Directory | LDAPS genom tunneln, kontot `svc-keycloak` (endast läsning) | Kontrollera lösenord och läsa in personal |

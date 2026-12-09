@@ -79,7 +79,7 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | Risk | S | K | R | Åtgärd | Kvar |
 |---|---|---|---|---|---|
 | Standardinloggningen admin/admin ligger kvar | 3 | 3 | 9 | Bytt; kontrolleras av `check_base.sh` | Låg |
-| Integrationen använder administratörskontot | 2 | 2 | 4 | Eget konto `lab-integration` som får hantera användare men inte är systemadministratör (`tools/odoo_integration.py`) | Låg |
+| Integrationens konto kan göra mer än flödet behöver | 2 | 3 | 6 | Kontot `lab-integration` har inga egna rättigheter. Tillägget `lab_onboarding` ger det två åtgärder som själva kontrollerar anropare, inloggningsnamn och att målet inte är ett privilegierat konto. `tools/odoo_integration.py` provar varje gång att kontot inte kan befordra sig självt, ändra administratören, installera moduler eller se personal och kunder | Låg |
 | En arkiverad användare aktiveras igen av misstag | 2 | 3 | 6 | Onboardingflödet vägrar och lämnar till IT-ansvarig; testat | Låg |
 | XML-RPC-gränssnittet tas bort i en kommande version | 2 | 1 | 2 | Byte till JSON-2 med API-nyckel planeras | Låg |
 | Odoos inbyggda OAuth-modul använder implicit flöde: åtkomstbeviset passerar webbläsarens adressfält och Odoos logg | 2 | 2 | 4 | Beviset gäller i 5 minuter. Byte till auktoriseringskod när OCA-modulen `auth_oidc` finns för Odoo 20 | Medel |

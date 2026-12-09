@@ -5,8 +5,9 @@ En rapport skrivs för varje verkligt, oplanerat fel i labbet. Filnamn:
 
 ## Rapporter
 
-Inga incidenter har inträffat i drift ännu. Labbet togs i drift 2026-12-09 och
-personalen och IT-agenten är inte påslagna.
+| Datum | Rapport |
+|---|---|
+| 2026-12-09 | [Odoo-administratörens lösenord byttes av ett säkerhetsprov](2026-12-09-odoo-adminlosenord.md) |
 
 Fel som hittades av testerna innan driftstart är inte incidenter. De finns i
 ändringsloggen (`docs/andringslogg.md`) under "Fel som hittades innan driftstart".
