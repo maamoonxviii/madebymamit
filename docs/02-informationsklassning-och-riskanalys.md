@@ -104,6 +104,18 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | Testkörningar hamnar i kön för godkännande | 2 | 3 | 6 | Testkörningar utesluts ur kön och kan aldrig godkännas; testat | Låg |
 | Privat information kommer med i publika datafiler | 2 | 2 | 4 | Exporten loggar in med ett konto som bara kan läsa publika vyer; testat | Låg |
 
+### Den publika vägen in (`lab-public`, `lab-visitor`, kontorsvyn på madebymam.com)
+
+| Risk | S | K | R | Åtgärd | Kvar |
+|---|---|---|---|---|---|
+| Robotar eller troll fyller besöksformuläret och driver upp kostnaden | 3 | 2 | 6 | Dolt fält, minsta tid på formuläret, gräns per besök, per adress och per dygn, egen dagsbudget på 0,10 USD som räknas på verklig modellkostnad; ett ärende i taget | Låg. Högst cirka 3 USD i månaden |
+| Ett besöksärende påverkar det riktiga labbet | 2 | 3 | 6 | Sandlåda: ärendelista och katalog som bara finns för det ärendet; besöksärenden kan aldrig godkännas och räknas inte i resultaten; provat | Låg |
+| Den publika tjänsten tas över | 2 | 3 | 6 | Tjänsten har ingen databasinloggning, ingen modellnyckel och inga lösenord; läser publika filer skrivskyddat; inga rättigheter i containern | Låg |
+| Privat information kommer ut genom den publika vägen | 2 | 3 | 6 | Bara fem namngivna filer lämnas ut; de skrivs av ett konto som bara ser publika vyer; nätverksadresser tvättas ur dokumenten; checklistan för Windows publiceras inte | Låg |
+| En besökare skriver något stötande eller personuppgifter | 3 | 1 | 3 | Texten visas bara för besökaren själv och sparas inte av labbet. Den skickas dock till modellens leverantör | Låg |
+| En annan webbplats skickar ärenden via en besökares webbläsare | 2 | 1 | 2 | Bara förfrågningar från samma webbplats tas emot; provat mot riktig adress | Låg |
+| Publicerade dokument avslöjar hur labbet är uppbyggt | 3 | 1 | 3 | **Accepterad risk**: det är syftet med ett arbetsprov. Inga hemligheter eller adresser ingår | Låg |
+
 ### VPS och drift
 
 | Risk | S | K | R | Åtgärd | Kvar |
@@ -124,6 +136,8 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | 4 | Prova enkel inloggning i en riktig webbläsare med ett riktigt personalkonto | – |
 | 6 | Gå igenom koden i tillägget samlSSO eller följ dess säkerhetsmeddelanden | 6 |
 | 5 | Slå på granskning av namnbyten på användarkonton | 2 |
+| 8 | Nämna besöksärenden i webbplatsens integritetstext; bedöma överföringen till USA | 3 |
+| 9 | Bygga sabotörens tre återstående fel: full disk, utgånget certifikat, felaktig uppdatering | – |
 
 ## Summary in English
 

@@ -13,8 +13,9 @@ Senast uppdaterad: 2026-12-09. Förvaltare: IT-ansvarig (labbets ägare).
                           INTERNET
                               |
                     +---------+----------+
-                    |  VPS (Ubuntu)      |   publika portar: 22, 25, 80, 443
-                    |  övriga webbplatser|   (ingen av dem tillhör labbet)
+                    |  VPS (Ubuntu)      |   publika portar: 22, 25, 80, 443 och
+                    |  madebymam.com m.fl|   UDP 51820 (labbets tunnel)
+                    |  nginx: /api/lab/ --+--> lab-public (enda vägen in till labbet)
                     +---------+----------+
                               |  labbets tjänster lyssnar bara på 127.0.0.1
         +---------------------+----------------------------------------+
@@ -84,7 +85,11 @@ Detta ska stå här så länge det gäller:
 - **Onboardingflödet i GLPI använder administratörskontot.** Odoo har fått ett
   eget, smalare konto; GLPI har det inte ännu.
 - **Säkerhetskopian ligger på samma disk som labbet.** En kopia på annan plats saknas.
-- **Publika datafiler skrivs men publiceras inte.** Webbplatsen läser dem först i steg 2.
+- **Sabotören är avstängd till och med 2026-12-13**, så att 72-timmarskörningen i steg 1 inte störs.
+- **Av sabotörens fel är fem byggda** (tre stoppade tjänster, stoppad IT-agent, låst konto).
+  Full disk, utgånget certifikat och felaktig uppdatering är inte byggda.
+- **Besöksärenden skyddas utan robotfilter från tredje part.** Skyddet är ett dolt fält,
+  minsta tid, gränser per besök och adress samt en egen dagsbudget.
 
 ## 4. Integrationer
 
@@ -101,6 +106,9 @@ Detta ska stå här så länge det gäller:
 | `lab-gateway` | Odoo | XML-RPC, kontot `lab-integration`. Kontot har inga egna rättigheter; tillägget `lab_onboarding` ger det exakt två åtgärder | Skapa en anställds användare, arkivera en anställds användare |
 | `lab-gateway` | GLPI | REST-API, administratörskontot | Skapa användare, registrera utrustning, välkomstärende |
 | `lab-feed` | Fil på disk | Endast läsrätt i databasen | Publika data, envägs |
+| Webbplatsen madebymam.com (nginx) | `lab-public` | HTTP på servern själv, bara sökvägen `/api/lab/` | Publika data till kontorsvyn; besökares ärenden |
+| `lab-public` | `lab-visitor` | HTTP inom Docker-nätverket | Lämna ett besöksärende till sandlådan |
+| `lab-visitor` | Anthropic API | HTTPS utåt | Språkmodell för besöksärenden, inom egen dagsbudget |
 | Keycloak | Active Directory | LDAPS genom tunneln, kontot `svc-keycloak` (endast läsning) | Kontrollera lösenord och läsa in personal |
 | Odoo | Keycloak | OpenID Connect (Odoos inbyggda OAuth-modul, implicit flöde) | Inloggning med företagskontot |
 | GLPI | Keycloak | SAML 2.0 (tillägget samlSSO) | Inloggning med företagskontot |
@@ -122,7 +130,8 @@ Detta ska stå här så länge det gäller:
 | Varje minut | Övervakning av tjänster, hjärtslag, budget, disk, granskningslogg | `lab-monitor` | Ja |
 | Varje natt 02.40 | Säkerhetskopiering | `tools/backup.sh` via cron | Ja |
 | Måndag från 06.00 | Veckorapport för föregående vecka | `lab-monitor` | Ja |
-| Måndag från 06.00 | Test med 50 ärenden med känt facit | `lab-monitor` | Ja, när API-nyckel finns |
+| Måndag från 06.00 | Test med 50 ärenden med känt facit, och 24 försök att lura IT-agenten | `lab-monitor` | Ja |
+| Vardagar 08–17, från 2026-12-14 | Sabotören: ett avsiktligt fel ungefär två gånger i veckan | `tools/saboteur.sh` via cron | Ja |
 | Den 1:a varje månad 04.10 | Återläsningstest | `tools/restore_test.sh` via cron | Ja |
 | Varje timme | Knyta nya anställdas Odoo- och GLPI-konton till företagsinloggningen | `tools/sso_odoo.py`, `tools/sso_glpi.py` via cron | Ja |
 | Varje månad | Läsa veckorapporter, besluta om modellval per ärendetyp | IT-ansvarig | Nej |
@@ -150,5 +159,7 @@ a second host and is reached through an outbound encrypted tunnel; the IT agent
 works against it with a service account that has delegated rights only. Not yet
 in place: the drive-mapping policy and an off-site backup copy. Single sign-on
 works for Odoo (OpenID Connect) and GLPI (SAML) and is verified by script, not yet
-by a person in a browser. The plan lists roles, recurring
+by a person in a browser. The public website reaches the lab through one door
+only, a service with no database login and no keys, which hands out the public
+data files and passes visitor tickets to a sealed sandbox. The plan lists roles, recurring
 tasks and the governing rules.

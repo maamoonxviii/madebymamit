@@ -22,13 +22,18 @@ people, companies or personal data are in it.
 
 ## Status
 
-Everything in stage 1 is built and has passed its test except the last line:
-the company must run unattended for 72 hours with at least 30 tickets. That
-run starts when the office opens on 2026-12-10.
+All five stages are built. Two things are still running or waiting:
 
-`docs/acceptance/stage1.md` lists every part, its test, and exactly what has and
-has not been proven. `docs/01-systemkarta-och-forvaltningsplan.md` describes what
-runs, and has a section on what is not finished.
+- **Stage 1's last line**: the company must run unattended for 72 hours with at least 30 tickets.
+  That run starts when the office opens on 2026-12-10.
+- **The saboteur** (stage 4) switches itself on from 2026-12-14, after that run.
+
+`docs/acceptance/stage1.md` and `docs/acceptance/stages2-5.md` list every part, its test, and
+exactly what has and has not been proven. `docs/01-systemkarta-och-forvaltningsplan.md`
+describes what runs, and has a section on what is not finished.
+
+The public view is at https://madebymam.com (desktop icon "Company lab") and
+https://madebymam.com/plain/office/. Its code is in the `amigaportfolio` repo.
 
 ## Layout
 

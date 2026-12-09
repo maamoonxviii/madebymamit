@@ -86,16 +86,22 @@ Senast uppdaterad: 2026-12-09.
 
 ## Verkliga personuppgifter i labbet
 
-Labbet behandlar i dag **en** verklig persons uppgifter: labbets ägare.
+Det här avsnittet gäller på riktigt, eftersom webbplatsen är publik.
 
-| Uppgift | Var | Varför |
-|---|---|---|
-| Telegram-ID för ägarens chatt | `.env` på VPS:en | För att bara ägaren ska kunna godkänna åtgärder |
-| Ägarens IP-adress i SSH-loggar | VPS:en | Följer av administrationen |
+| Vem | Uppgift | Var | Varför | Lagringstid |
+|---|---|---|---|---|
+| Labbets ägare | Telegram-ID för ägarens chatt | `.env` på VPS:en | Bara ägaren ska kunna godkänna åtgärder | Så länge labbet körs |
+| Labbets ägare | IP-adress i SSH-loggar | VPS:en | Följer av administrationen | Enligt serverns loggrotation |
+| Besökare som skriver ett ärende | Ärendets text | Skickas till språkmodellens leverantör (Anthropic, USA). **Sparas inte av labbet** | För att IT-agenten ska kunna svara | Ingen lagring i labbet; leverantörens egna villkor gäller |
+| Besökare som skriver ett ärende | IP-adress | Bara i minnet hos `lab-public` för hastighetsgräns, och som kontrollsumma med dagligt salt i `lab.visitor_tickets` | Hindra missbruk | Minnet: en timme. Kontrollsumman kan inte kopplas till en adress efter dygnsskiftet |
+| Besökare som skriver ett ärende | Ärendets längd, utfall, kostnad, tidpunkt | `lab.visitor_tickets` | Gränser och statistik | Tills vidare. Innehåller ingen text och ingen adress |
 
-När steg 3 byggs (en besökare skriver ett eget ärende) tillkommer besökares
-text och en kortlivad, saltad kontrollsumma av deras IP-adress. Förteckningen
-ska uppdateras innan det tas i drift.
+**Rättslig grund för besöksärenden:** berättigat intresse (visa ett arbetsprov;
+hindra missbruk). Besökaren informeras i formuläret, innan något skickas, om att
+texten går till en AI-modell och inte sparas.
+
+**Öppna punkter:** webbplatsens integritetstext nämner inte besöksärenden ännu.
+En bedömning av överföringen till USA är inte gjord.
 
 ## Summary in English
 
@@ -105,5 +111,6 @@ accounts and access, IT tickets, the audit log, business system users, the
 asset register and backups. It notes that ticket text goes to the language
 model provider in the United States, which a real company would need transfer
 safeguards for, and that an append-only audit log needs a retention routine
-that does not yet exist. The only real personal data in the lab today is the
-owner's Telegram chat ID and IP address.
+that does not yet exist. Real personal data: the owner's Telegram chat ID and IP address,
+and, for website visitors who file a ticket, the ticket text (sent to the model
+provider and not stored by the lab) and a daily-salted hash of their IP address.

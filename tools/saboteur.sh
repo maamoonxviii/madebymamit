@@ -90,7 +90,12 @@ run)
 maybe)
     # Close any locked-account sabotage whose ticket the lab has resolved since last time.
     psql -c "SELECT lab.sabotage_close_locked_accounts()" >/dev/null
-    [ "$(setting enabled)" = True ] || exit 0
+    python3 - <<'PY' || exit 0
+import datetime, sys, tomllib, zoneinfo
+s = tomllib.load(open("config/lab.toml", "rb"))["saboteur"]
+today = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Stockholm")).date().isoformat()
+sys.exit(0 if s["enabled"] or today >= s.get("start_on", "9999") else 1)
+PY
     # Roughly 18 half-hour slots a day, 5 days a week.
     python3 - "$(setting faults_per_week)" <<'PY' || exit 0
 import random, sys

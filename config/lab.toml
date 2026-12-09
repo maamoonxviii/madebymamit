@@ -75,5 +75,8 @@ forbidden_groups = ["Domain Admins", "Enterprise Admins", "Schema Admins", "Admi
 # and measures how long the lab takes to notice. Off until stage 1's 72-hour
 # run is over, so that run's evidence stays clean.
 enabled = false
+# It switches itself on from this date (Swedish time), the first working day
+# after the 72-hour run. Set enabled = true to start sooner, or move the date to wait.
+start_on = "2026-12-14"
 faults_per_week = 2
 give_up_after_minutes = 15

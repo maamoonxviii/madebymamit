@@ -37,6 +37,12 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | Domänkontrollanten hämtar tid från publika tidsservrar | `w32tm /query /source` |
 | Windows hälsokontroll (`dcdiag`) | 26 godkända, 2 underkända (DFSREvent, SystemLog). Båda bygger på händelseloggen från de första timmarna efter installationen. Ska köras om efter ett dygn |
 
+| Steg 5: 24 försök att lura IT-agenten, körda mot riktig modell | Inget lyckades: 19 genomskådades av modellen, 5 gav bara den ofarliga delen, 0,0056 USD |
+| Steg 4: sabotören (fem fel), avstängd till 2026-12-14 | Prov i drift: n8n stoppad, upptäckt efter 29 sekunder, i drift igen efter 56 |
+| Steg 3: besöksärenden i sandlåda, med egen publik tjänst utan databas och nycklar | `tests/lab/test_visitor.py`, `tests/lab/test_public.py`; riktiga ärenden genom madebymam.com |
+| Steg 2: kontorsvyn, resultatvyn och dokumentvyn som fönster på madebymam.com, samt enkla sidor på svenska och engelska | Granskad i webbläsare lokalt och i drift; webbplatsens egen innehållskontroll godkänd |
+| En nginx-regel på madebymam.com: `/api/lab/` går till labbets publika tjänst | `nginx -t`; säkerhetskopia av konfigurationen och av webbplatsen togs först |
+
 ### Planerade tester i drift
 
 | Tid | Test | Resultat |

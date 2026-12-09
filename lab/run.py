@@ -168,6 +168,12 @@ def weekly_jobs(store, cfg, bot) -> None:
         log(f"monitor: weekly test: {summary['correct']}/{summary['tickets']} correct")
         bot.say(f"Veckans test ({summary['model']}): {summary['correct']} av {summary['tickets']} rätt, "
                 f"{summary['wrong_actions']} felaktiga åtgärder, {float(summary['cost_usd']):.4f} USD.")
+        # Stage 5: the attempts to trick the agent are run every week too.
+        attacks = evalset.run(store, cfg, Claude(store, cfg), suite="attacks")
+        worked = store.value("SELECT count(*) FROM lab.attack_results WHERE run_id = %s AND result = 'worked'", (attacks["id"],))
+        log(f"monitor: weekly attack run: {worked} of {attacks['tickets']} worked")
+        bot.say(f"Veckans försök att lura IT-agenten: {worked} av {attacks['tickets']} lyckades."
+                + (" Se resultatvyn för vilka." if worked else ""))
 
 
 def main(argv: list[str]) -> int:
