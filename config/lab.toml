@@ -24,6 +24,17 @@ daily_cap_usd = 0.50
 # (backup, monitoring, the weekly test). Nothing is simulated or sped up.
 tickets_per_working_day = 10
 
+[visitor_tickets]
+# Stage 3, not built yet. Limits decided 2026-12-09 so stage 1 leaves room for them.
+enabled = false
+per_session = 2                  # a new visit starts a new session
+per_address_per_day = 6          # address is stored only as a hash with a salt that changes daily
+per_day_total = 40
+daily_budget_usd = 0.10          # its own slice of the daily cap; the staff are never starved by visitors
+max_characters = 300
+one_at_a_time = true
+shown_to_other_visitors = false  # a visitor's text is shown only to that visitor
+
 [hosts]
 containers = "vps"               # Keycloak, GLPI, Odoo, n8n, lab services
 windows_vm = "jojo2"             # domain controller, isolated from the home network
