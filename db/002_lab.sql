@@ -124,4 +124,5 @@ CREATE TABLE lab.settings (
 );
 
 GRANT SELECT, INSERT, UPDATE ON lab.staff, lab.dir_users, lab.tickets, lab.planned_tickets,
-    lab.eval_runs, lab.eval_results, lab.restore_tests, lab.reports, lab.settings TO lab_app;
+    lab.eval_runs, lab.eval_results, lab.reports, lab.settings TO lab_app;
+GRANT SELECT ON lab.restore_tests TO lab_app;

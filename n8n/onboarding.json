@@ -1,0 +1,262 @@
+{
+  "id": "labonboarding000",
+  "name": "Madebymam onboarding",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Onboarding för Madebymam Handel AB (labbmiljö).\n\nStartas först när IT-ansvarig har godkänt. Varje steg anropar labbets gateway med körningens engångsnyckel. n8n har inga lösenord. Varje steg kan köras om utan att något görs två gånger.",
+        "height": 200,
+        "width": 420
+      },
+      "id": "fbe1dead-e642-5119-8265-fbff59f6b1db",
+      "name": "Om flödet",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lab-onboarding",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "7495802d-f197-5c05-9eb9-ba98c77414ba",
+      "name": "Godkänd av IT-ansvarig",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "877d44a1-5796-5856-9163-0273ae9a753b"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/account",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "d454ce4f-f3fa-5b5c-91e1-2dea8370c91a",
+      "name": "1 Skapa konto och grupper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/odoo",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "912ef5d4-71d8-5834-96db-80998a4eefe3",
+      "name": "2 Skapa användare i Odoo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/asset",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "35e1370f-69fd-5dea-a562-642096e981a0",
+      "name": "3 Registrera dator i GLPI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/ticket",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "800eb883-a5c5-568a-88a6-f75e877ca131",
+      "name": "4 Välkomstärende, stäng",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/finish",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "6cb2c90a-3760-58b3-b2bf-caef595c383a",
+      "name": "5 Markera som anställd",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Godkänd av IT-ansvarig": {
+      "main": [
+        [
+          {
+            "node": "1 Skapa konto och grupper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Skapa konto och grupper": {
+      "main": [
+        [
+          {
+            "node": "2 Skapa användare i Odoo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Skapa användare i Odoo": {
+      "main": [
+        [
+          {
+            "node": "3 Registrera dator i GLPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Registrera dator i GLPI": {
+      "main": [
+        [
+          {
+            "node": "4 Välkomstärende, stäng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Välkomstärende, stäng": {
+      "main": [
+        [
+          {
+            "node": "5 Markera som anställd",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "versionId": "42ead35f-d848-574c-b392-b9beaff296d4"
+}

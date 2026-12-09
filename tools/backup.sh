@@ -49,6 +49,7 @@ restic forget -q --tag company-lab --keep-daily 7 --keep-weekly 4 --keep-monthly
 SNAPSHOT=$(restic snapshots --tag company-lab --latest 1 --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1]["short_id"])')
 
 pg psql -q -U postgres -d lab -v snapshot="$SNAPSHOT" <<'SQL'
+INSERT INTO lab.backups (snapshot) VALUES (:'snapshot');
 INSERT INTO lab.events (kind, actor, subject, public_data)
 VALUES ('backup.completed', 'system', :'snapshot', json_build_object('snapshot', :'snapshot')::jsonb);
 SQL

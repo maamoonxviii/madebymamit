@@ -5,6 +5,9 @@
     python -m lab.run agent      the IT agent
     python -m lab.run approver   listens to the owner on Telegram
     python -m lab.run monitor    checks the systems and raises alerts
+    python -m lab.run gateway    carries out onboarding/offboarding steps for n8n
+    python -m lab.run onboard USERNAME    approve and start onboarding of an announced hire
+    python -m lab.run offboard USERNAME   approve and start offboarding
     python -m lab.run feed       writes the public data files (read-only database login)
     python -m lab.run eval [MODEL]  run the 50-ticket test once
     python -m lab.run report [WEEK] build the weekly report (default: last full week)
@@ -71,6 +74,63 @@ def loop(name: str, store, work, needs_key: bool = False) -> None:
         time.sleep(ROUND_SECONDS)
 
 
+class _Closing:
+    """Runs one flow step at a time and closes its database login afterwards."""
+
+    def __init__(self, flows, request_store, lock):
+        self.flows, self.request_store, self.lock = flows, request_store, lock
+
+    def step(self, run_id, token, name):
+        with self.lock:
+            try:
+                return self.flows.step(run_id, token, name)
+            finally:
+                self.request_store.close()
+
+
+class _SavingGlpi:
+    """The GLPI admin login, which also keeps the saved user list up to date for the other services."""
+
+    def __init__(self, glpi, store):
+        self._glpi, self._store = glpi, store
+
+    def __getattr__(self, name):
+        return getattr(self._glpi, name)
+
+    def ensure_user(self, login, full_name):
+        from psycopg.types.json import Jsonb
+        user_id = self._glpi.ensure_user(login, full_name)
+        self._store.run("""INSERT INTO lab.settings (key, value) VALUES ('glpi_users', %s)
+                           ON CONFLICT (key) DO UPDATE SET value = lab.settings.value || EXCLUDED.value""",
+                        (Jsonb({login: user_id}),))
+        return user_id
+
+
+def start_flow(store, kind: str, username: str, approved_by: str) -> tuple[bool, str]:
+    """Open an approved run and hand it to n8n. Returns (worked, what happened)."""
+    import json
+    import urllib.error
+    import urllib.request
+    from . import flows
+    try:
+        run_id, token = flows.start(store, kind, username, approved_by)
+    except flows.FlowError as refusal:
+        return False, str(refusal)
+    request = urllib.request.Request(
+        os.environ.get("N8N_URL", "http://n8n:5678") + f"/webhook/lab-{kind}",
+        data=json.dumps({"run": run_id, "token": token}).encode(), headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=180) as reply:
+            reply.read()
+    except (urllib.error.URLError, OSError) as error:
+        store.run("UPDATE lab.flow_runs SET status = 'failed', finished_at = now() WHERE id = %s AND status = 'running'",
+                  (run_id,))
+        store.event(f"{kind}.failed", "system", username, public={"run": run_id, "why": "n8n did not complete the flow"})
+        return False, f"run {run_id} for {username} did not complete: {getattr(error, 'reason', error)}"
+    status = store.value("SELECT status FROM lab.flow_runs WHERE id = %s", (run_id,))
+    return status == "done", f"run {run_id} for {username}: {status}"
+
+
 def once_per_week(store, key: str, week: str) -> bool:
     """True the first time it is asked about this week; false after that."""
     if store.value("SELECT value #>> '{}' FROM lab.settings WHERE key = %s", (key,)) == week:
@@ -112,6 +172,31 @@ def main(argv: list[str]) -> int:
             meta = Path(os.environ.get("FEED_DIR", "/feed")) / "meta.json"
             return 0 if meta.exists() and time.time() - meta.stat().st_mtime < 300 else 1
         return 0 if monitor.heartbeat_fresh(store, argv[1]) else 1
+
+    if command == "gateway":
+        from . import gateway
+        from .flows import Flows
+        from .odoo import Odoo
+
+        odoo = Odoo(os.environ.get("ODOO_URL", "http://odoo:8069"), "madebymam", "admin",
+                    os.environ["ODOO_ADMIN_PASSWORD"])
+        import threading
+        lock = threading.Lock()
+
+        def flows_for_request():
+            request_store = connect_from_env()
+            return _Closing(Flows(store=request_store, cfg=cfg, directory=SimDirectory(request_store),
+                                  odoo=odoo, glpi=_SavingGlpi(glpi_as("GLPI_ADMIN"), request_store)),
+                            request_store, lock)
+
+        log("gateway: listening on 8080 inside the lab network")
+        gateway.serve(flows_for_request, on_beat=lambda: monitor.beat(store, "gateway"))
+
+    if command in ("onboard", "offboard"):
+        kind = {"onboard": "onboarding", "offboard": "offboarding"}[command]
+        ok, message = start_flow(store, kind, argv[1], approved_by="owner")
+        log(f"{kind}: {message}")
+        return 0 if ok else 1
 
     if command == "feed":
         from . import feed

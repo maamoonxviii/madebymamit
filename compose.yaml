@@ -245,6 +245,23 @@ services:
       retries: 5
       start_period: 30s
 
+  # Carries out onboarding and offboarding steps when n8n asks, and only for a
+  # run the owner approved. Reachable only inside the lab network: no port is published.
+  lab-gateway:
+    <<: *lab
+    command: ["gateway"]
+    environment:
+      <<: *lab-env
+      GLPI_ADMIN_USER: glpi
+      GLPI_ADMIN_PASSWORD: ${GLPI_ADMIN_PASSWORD:?set in .env}
+      ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:?set in .env}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
   # Writes the public data files. It logs in to the database with the
   # read-only feed role and can write only to ./feed.
   lab-feed:

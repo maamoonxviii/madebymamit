@@ -1,0 +1,171 @@
+"""Onboarding and offboarding: the steps, and the rules around them.
+
+n8n decides the order and calls one step at a time through the gateway
+(lab/gateway.py). The steps themselves live here, because this is where the
+credentials, the audit log and the checks are.
+
+Every step can be run again without doing its work twice, so a flow that
+stopped halfway can simply be started again.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+
+from psycopg.types.json import Jsonb
+
+ONBOARDING = ("account", "odoo", "asset", "ticket", "finish")
+OFFBOARDING = ("account", "odoo", "asset", "ticket", "finish")
+STEPS = {"onboarding": ONBOARDING, "offboarding": OFFBOARDING}
+MAIL_DOMAIN = "madebymam.example"   # a reserved example domain: mail to it goes nowhere
+
+WELCOME = ("Välkommen till Madebymam Handel AB, {name}!\n\n"
+           "Detta är klart inför din första dag:\n"
+           "- Konto: {username} (du byter lösenord vid första inloggningen)\n"
+           "- Behörigheter: {groups}\n"
+           "- Affärssystemet Odoo: användare skapad\n"
+           "- Dator: {asset}\n\n"
+           "Kontakta IT-supporten via ett ärende om något saknas.")
+GOODBYE = ("Avslut för {name} ({username}) är genomfört.\n\n"
+           "Checklista:\n"
+           "- Kontot är avstängt och borttaget ur alla grupper: {account}\n"
+           "- Användaren i Odoo är arkiverad: {odoo}\n"
+           "- Utrustning markerad som återlämnad: {asset}\n"
+           "- Personalregistret uppdaterat: ja")
+
+
+class FlowError(Exception):
+    """The step may not run: wrong token, unknown run, wrong order, or expired."""
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def start(store, kind: str, username: str, approved_by: str = "owner") -> tuple[int, str]:
+    """Open a run because the owner approved it. Returns (run id, one-time token)."""
+    person = store.one("SELECT * FROM lab.staff WHERE username = %s", (username,))
+    if person is None:
+        raise FlowError(f"no such person: {username}")
+    wanted = {"onboarding": "pending", "offboarding": "active"}[kind]
+    if person["status"] != wanted:
+        raise FlowError(f"{username} is '{person['status']}', so {kind} does not apply")
+    token = secrets.token_urlsafe(32)  # secret-scan: allow (generated at run time, never stored)
+    run_id = store.value(
+        "INSERT INTO lab.flow_runs (kind, username, approved_by, token_hash) VALUES (%s, %s, %s, %s) RETURNING id",
+        (kind, username, approved_by, _hash(token)))
+    store.audit(requested_by=approved_by, actor=approved_by, tool=f"{kind}.approve", target=username,
+                decision="approved", result="ok", params={"run": run_id})
+    store.event(f"{kind}.started", approved_by, username, public={"run": run_id})
+    return run_id, token
+
+
+class Flows:
+    def __init__(self, *, store, cfg, directory, odoo, glpi):
+        self.store, self.cfg, self.directory, self.odoo, self.glpi = store, cfg, directory, odoo, glpi
+
+    def step(self, run_id: int, token: str, name: str) -> dict:
+        """Carry out one step of an approved run. Returns what it did."""
+        run = self.store.one("SELECT *, now() > expires_at AS expired FROM lab.flow_runs WHERE id = %s", (run_id,))
+        if run is None or not hmac.compare_digest(run["token_hash"], _hash(token or "")):
+            raise FlowError("unknown run or wrong token")
+        if run["status"] != "running" or run["expired"]:
+            raise FlowError("this run is finished or has expired")
+        order = STEPS[run["kind"]]
+        if name not in order:
+            raise FlowError(f"'{name}' is not a step of {run['kind']}")
+        missing = [earlier for earlier in order[:order.index(name)] if earlier not in run["steps"]]
+        if missing:
+            raise FlowError(f"step '{missing[0]}' must run first")
+        if name in run["steps"]:
+            return run["steps"][name]   # already done in this run: do not do it twice
+
+        person = self.store.one("SELECT * FROM lab.staff WHERE username = %s", (run["username"],))
+        base = {"requested_by": run["approved_by"], "actor": "n8n", "tool": f"{run['kind']}.{name}",
+                "target": person["username"], "params": {"run": run_id}}
+        try:
+            result = getattr(self, f"_{run['kind']}_{name}")(person, run)
+        except Exception as error:
+            self.store.audit(decision="approved", result="failed", detail=str(error)[:300], **base)
+            self.store.run("UPDATE lab.flow_runs SET status = 'failed', finished_at = now() WHERE id = %s", (run_id,))
+            self.store.event(f"{run['kind']}.failed", "n8n", person["username"], public={"run": run_id, "step": name})
+            raise
+        self.store.audit(decision="approved", result="ok", detail=str(result)[:300], **base)
+        self.store.run("UPDATE lab.flow_runs SET steps = steps || %s WHERE id = %s",
+                       (Jsonb({name: result}), run_id))
+        self.store.event(f"{run['kind']}.step", "n8n", person["username"], public={"run": run_id, "step": name})
+        return result
+
+    # -- onboarding ---------------------------------------------------------------
+    def _groups_for(self, department: str) -> list[str]:
+        return [f"{department}-Delat"]
+
+    def _onboarding_account(self, person, run) -> dict:
+        groups = self._groups_for(person["department"])
+        existed = self.directory.get(person["username"]) is not None
+        self.directory.create_user(person["username"], person["department"], groups)
+        for group in groups:
+            self.directory.add_to_group(person["username"], group)
+        return {"account": person["username"], "groups": groups, "created": not existed,
+                "directory": self.directory.kind}
+
+    def _onboarding_odoo(self, person, run) -> dict:
+        user_id, created = self.odoo.ensure_user(person["username"], person["full_name"],
+                                                 f"{person['username']}@{MAIL_DOMAIN}")
+        return {"odoo_user": user_id, "created": created}
+
+    def _onboarding_asset(self, person, run) -> dict:
+        self.glpi.ensure_user(person["username"], person["full_name"])
+        name, created = self.glpi.ensure_computer(person["username"])
+        return {"asset": name, "created": created}
+
+    def _onboarding_ticket(self, person, run) -> dict:
+        text = WELCOME.format(name=person["full_name"], username=person["username"],
+                              groups=", ".join(run["steps"]["account"]["groups"]),
+                              asset=run["steps"]["asset"]["asset"])
+        ref = self.glpi.create(person["username"], f"Välkommen, {person['full_name']}", text)
+        self.glpi.solve(ref, "Onboarding genomförd. Ärendet stängs.")
+        return {"ticket": ref}
+
+    def _onboarding_finish(self, person, run) -> dict:
+        self.store.run("UPDATE lab.staff SET status = 'active', hired_on = current_date WHERE username = %s",
+                       (person["username"],))
+        self.store.run("UPDATE lab.flow_runs SET status = 'done', finished_at = now() WHERE id = %s", (run["id"],))
+        self.store.event("staff.onboarded", "n8n", person["username"],
+                         public={"name": person["full_name"], "department": person["department"],
+                                 "role": person["role"]})
+        return {"status": "active"}
+
+    # -- offboarding ----------------------------------------------------------------
+    def _offboarding_account(self, person, run) -> dict:
+        account = self.directory.get(person["username"])
+        if account is None:
+            return {"account": "fanns inte"}
+        self.directory.disable_user(person["username"])
+        return {"account": "ja", "removed_groups": account["groups"], "directory": self.directory.kind}
+
+    def _offboarding_odoo(self, person, run) -> dict:
+        return {"archived": self.odoo.archive_user(person["username"])}
+
+    def _offboarding_asset(self, person, run) -> dict:
+        return {"returned": self.glpi.return_computers(person["username"])}
+
+    def _offboarding_ticket(self, person, run) -> dict:
+        steps = run["steps"]
+        text = GOODBYE.format(name=person["full_name"], username=person["username"],
+                              account=steps["account"]["account"],
+                              odoo="ja" if steps["odoo"]["archived"] else "fanns ingen aktiv användare",
+                              asset=", ".join(steps["asset"]["returned"]) or "ingen utrustning registrerad")
+        requester = person["manager"] or person["username"]
+        ref = self.glpi.create(requester, f"Avslut: {person['full_name']}", text)
+        self.glpi.solve(ref, "Offboarding genomförd enligt checklistan. Ärendet stängs.")
+        return {"ticket": ref}
+
+    def _offboarding_finish(self, person, run) -> dict:
+        self.store.run("UPDATE lab.staff SET status = 'left', left_on = current_date WHERE username = %s",
+                       (person["username"],))
+        self.store.run("UPDATE lab.flow_runs SET status = 'done', finished_at = now() WHERE id = %s", (run["id"],))
+        self.store.event("staff.offboarded", "n8n", person["username"],
+                         public={"name": person["full_name"], "department": person["department"]})
+        return {"status": "left"}

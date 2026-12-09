@@ -116,6 +116,32 @@ class GlpiTickets:
         self._users[login] = created["id"]
         return created["id"]
 
+    # -- assets (admin account only) -------------------------------------------------
+    def ensure_computer(self, login: str) -> tuple[str, bool]:
+        """Register a laptop for this person if they have none. Returns (asset name, created)."""
+        user_id = self.user_id(login)
+        mine = [c for c in self._list("/Computer", {"is_deleted": 0}) if c.get("users_id") == user_id]
+        if mine:
+            return mine[0]["name"], False
+        name = "MBM-LT-" + login.replace(".", "-").upper()
+        self._request("POST", "/Computer", {"input": {
+            "name": name, "users_id": user_id, "entities_id": 0,
+            "comment": "Bärbar dator. Fiktiv utrustning i labbmiljön."}})
+        return name, True
+
+    def return_computers(self, login: str) -> list[str]:
+        """Mark this person's equipment as returned. Returns the asset names."""
+        user_id = self.user_id(login)
+        if user_id is None:
+            return []
+        names = []
+        for computer in self._list("/Computer", {"is_deleted": 0}):
+            if computer.get("users_id") == user_id:
+                self._request("PUT", f"/Computer/{computer['id']}", {"input": {
+                    "users_id": 0, "comment": f"Återlämnad av {login}. Fiktiv utrustning i labbmiljön."}})
+                names.append(computer["name"])
+        return names
+
     # -- tickets -------------------------------------------------------------------
     def _to_ticket(self, raw: dict) -> Ticket:
         actors = self._list(f"/Ticket/{raw['id']}/Ticket_User")

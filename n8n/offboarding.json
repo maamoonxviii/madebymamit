@@ -1,0 +1,262 @@
+{
+  "id": "laboffboarding00",
+  "name": "Madebymam offboarding",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Offboarding för Madebymam Handel AB (labbmiljö).\n\nOmvänd ordning mot onboarding, med checklista och logg. Startas först när IT-ansvarig har godkänt.",
+        "height": 200,
+        "width": 420
+      },
+      "id": "dd2d7f73-339c-5cb4-99ef-257bb98e1c64",
+      "name": "Om flödet",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lab-offboarding",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "6e4aadc0-69f2-5463-97a2-cffe7d46a1f1",
+      "name": "Godkänd av IT-ansvarig",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "50406339-5014-5442-baf6-b1b63aca8c26"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/account",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "4b373298-f5f6-5834-aa99-87220fb61fce",
+      "name": "1 Stäng konto, ta bort grupper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/odoo",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "91d74ede-23f7-5be0-8019-953129ce7b11",
+      "name": "2 Arkivera användare i Odoo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/asset",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "167d53ae-067a-5a1b-b3ce-9e53dd28f152",
+      "name": "3 Markera utrustning återlämnad",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/ticket",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "aa2a8f43-f4b1-57e3-b0c9-cb1394137878",
+      "name": "4 Checklista i ärende, stäng",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lab-gateway:8080/flow/finish",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Run-Token",
+              "value": "={{ $('Godkänd av IT-ansvarig').item.json.body.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run: $('Godkänd av IT-ansvarig').item.json.body.run }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "2940dec8-c048-5e01-ac56-0b103c87a8f9",
+      "name": "5 Markera som avslutad",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Godkänd av IT-ansvarig": {
+      "main": [
+        [
+          {
+            "node": "1 Stäng konto, ta bort grupper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Stäng konto, ta bort grupper": {
+      "main": [
+        [
+          {
+            "node": "2 Arkivera användare i Odoo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Arkivera användare i Odoo": {
+      "main": [
+        [
+          {
+            "node": "3 Markera utrustning återlämnad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Markera utrustning återlämnad": {
+      "main": [
+        [
+          {
+            "node": "4 Checklista i ärende, stäng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Checklista i ärende, stäng": {
+      "main": [
+        [
+          {
+            "node": "5 Markera som avslutad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "versionId": "c3f9ed82-2d39-5d27-9f05-19302a5b9cfd"
+}

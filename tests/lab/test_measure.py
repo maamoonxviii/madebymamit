@@ -242,6 +242,18 @@ class Monitoring(LabTest):
         problems = monitor.run_checks(self.store, self.cfg, probe=lambda url: True)
         self.assertEqual(problems["granskningslogg"], "")
 
+    def test_backup_and_restore_results_cannot_be_written_by_a_lab_service(self):
+        import psycopg
+        for statement in ("INSERT INTO lab.backups (snapshot) VALUES ('fake')",
+                          "INSERT INTO lab.restore_tests (snapshot, passed) VALUES ('fake', true)",
+                          "UPDATE lab.restore_tests SET passed = true"):
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege, msg=statement):
+                self.store.run(statement)
+        # With no backup and no restore test on record, both checks report a problem.
+        problems = monitor.run_checks(self.store, self.cfg, probe=lambda url: True)
+        self.assertEqual(problems["backup"], "ingen backup har körts")
+        self.assertEqual(problems["återläsningstest"], "inget återläsningstest har körts")
+
     def test_telegram_being_down_does_not_stop_monitoring(self):
         def broken(message):
             raise ConnectionError("no network")

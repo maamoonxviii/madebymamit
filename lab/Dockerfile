@@ -8,6 +8,5 @@ RUN useradd --system --uid 10001 --home /app lab
 WORKDIR /app
 COPY lab /app/lab
 COPY config /app/config
-COPY sql /app/sql
 USER lab
 ENTRYPOINT ["python", "-m", "lab.run"]

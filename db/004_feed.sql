@@ -20,6 +20,3 @@ WHERE username !~ '^test\.';
 
 GRANT SELECT ON lab.feed_events, lab.feed_staff, lab.scorecard_weekly, lab.scorecard_by_category,
     lab.scorecard_eval TO lab_feed;
-
--- The monitor reads the restore test results.
-GRANT SELECT ON lab.restore_tests TO lab_app;

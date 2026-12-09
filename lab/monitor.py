@@ -56,12 +56,17 @@ def run_checks(store, cfg, probe=http_ok) -> dict[str, str]:
     month = store.spent_this_month()
     problems["månadsbudget"] = ("" if month < 0.8 * caps["monthly_cap_usd"]
                                 else f"{month:.2f} av {caps['monthly_cap_usd']:.2f} USD använt denna månad")
-    backup_age = store.value(
-        "SELECT extract(epoch FROM now() - max(occurred_at)) / 3600 FROM lab.events WHERE kind = 'backup.completed'")
+    # Read from tables that only the backup and restore jobs can write, so a
+    # lab service cannot make these two checks look fine.
+    backup_age = store.value("SELECT extract(epoch FROM now() - max(taken_at)) / 3600 FROM lab.backups")
     problems["backup"] = ("ingen backup har körts" if backup_age is None
                           else "" if backup_age < 26 else f"senaste backupen är {backup_age:.0f} timmar gammal")
-    restore = store.one("SELECT passed, tested_at FROM lab.restore_tests ORDER BY id DESC LIMIT 1")
-    problems["återläsningstest"] = "" if restore is None or restore["passed"] else "senaste återläsningstestet misslyckades"
+    restore = store.one(
+        "SELECT passed, extract(epoch FROM now() - tested_at) / 86400 AS days FROM lab.restore_tests ORDER BY id DESC LIMIT 1")
+    problems["återläsningstest"] = ("inget återläsningstest har körts" if restore is None
+                                    else "senaste återläsningstestet misslyckades" if not restore["passed"]
+                                    else "" if restore["days"] < 35
+                                    else f"senaste återläsningstestet är {restore['days']:.0f} dagar gammalt")
     disk = os.statvfs("/")
     free = disk.f_bavail / disk.f_blocks
     problems["diskutrymme"] = "" if free > 0.10 else f"bara {free:.0%} ledigt diskutrymme"
