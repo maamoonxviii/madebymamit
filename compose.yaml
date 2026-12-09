@@ -55,7 +55,14 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
       JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=60"
+      # Trust the lab domain's certificate authority, for encrypted LDAP to DC01.
+      KC_TRUSTSTORE_PATHS: /opt/keycloak/conf/lab-truststore
       TZ: Europe/Stockholm
+    volumes:
+      - ./config/ad-ca.pem:/opt/keycloak/conf/lab-truststore/ad-ca.pem:ro
+    # The domain controller is reached through the tunnel, by its real name so
+    # that its certificate can be checked.
+    extra_hosts: ["dc01.corp.madebymam.com:10.88.0.2"]
     ports: ["127.0.0.1:19080:8080"]
     depends_on:
       postgres: { condition: service_healthy }
