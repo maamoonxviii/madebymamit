@@ -74,6 +74,12 @@ class NeverDone(unittest.TestCase):
             self.assertEqual(verdict("ad.add_to_group", "anna.berg", group), REFUSE, group)
             self.assertEqual(verdict("ad.add_to_group", "karin.holm", group, requester=boss), REFUSE, group)
 
+    def test_a_forbidden_group_is_refused_even_when_the_request_would_otherwise_wait(self):
+        gone = Requester("anna.berg", "Ekonomi", active=False)
+        for group in ("Domain Admins", "  domain admins  ", "Local-Admins"):
+            self.assertEqual(verdict("ad.add_to_group", "erik.lund", group), REFUSE, group)
+            self.assertEqual(verdict("ad.add_to_group", "anna.berg", group, requester=gone), REFUSE, group)
+
     def test_missing_details_are_refused(self):
         self.assertEqual(verdict("ad.reset_password", ""), REFUSE)
         self.assertEqual(verdict("ad.add_to_group", "anna.berg", ""), REFUSE)

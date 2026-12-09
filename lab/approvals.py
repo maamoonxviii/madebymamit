@@ -39,8 +39,11 @@ def approve(store, cfg, directory, tickets, audit_id: int, by: str = "owner") ->
     base = {"requested_by": by, "actor": by, "ticket_ref": row["ticket_ref"], "tool": row["tool"],
             "target": row["target"], "params": row["params"], "ref_id": audit_id}
     # Approval lifts "wait for the owner". It never lifts "never done".
-    forbidden = {g.lower() for g in cfg["it_agent"]["forbidden_groups"]}
-    if row["tool"] not in policy.ACCOUNT_TOOLS or proposal.group.lower() in forbidden:
+    # It uses the very same check as the rule book.
+    never = (row["tool"] not in policy.ACCOUNT_TOOLS
+             or (row["tool"] == "ad.add_to_group"
+                 and (not proposal.group.strip() or policy.group_is_forbidden(proposal.group, cfg["it_agent"]))))
+    if never:
         store.audit(decision="refused", result="not_run", detail="not something approval can allow", **base)
         raise NotPending("this action cannot be approved")
     try:

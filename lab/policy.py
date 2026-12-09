@@ -45,6 +45,13 @@ class Ruling:
         return self.verdict == RUN
 
 
+def group_is_forbidden(group: str, settings: dict) -> bool:
+    """Groups nobody is ever added to through the agent or the approval queue."""
+    name = group.strip().lower()
+    forbidden = {entry.strip().lower() for entry in settings["forbidden_groups"]}
+    return name in forbidden or "admin" in name
+
+
 def rule(proposal: Proposal, requester: Requester, settings: dict,
          account_actions_today: int = 0, target_exists: bool = True) -> Ruling:
     """Decide what happens to one proposed action.
@@ -65,6 +72,14 @@ def rule(proposal: Proposal, requester: Requester, settings: dict,
     target = proposal.target_user.strip().lower()
     if not target:
         return Ruling(REFUSE, "no account named")
+    # "Never done" is checked before anything that could send the proposal to
+    # the approval queue, so a forbidden request never waits for a yes.
+    group = proposal.group.strip()
+    if tool == "ad.add_to_group":
+        if not group:
+            return Ruling(REFUSE, "no group named")
+        if group_is_forbidden(group, settings):
+            return Ruling(REFUSE, "this group is never granted by the agent")
     if not requester.active:
         return Ruling(NEEDS_APPROVAL, "the requester is not an active employee")
     if target != requester.username.lower():
@@ -78,13 +93,7 @@ def rule(proposal: Proposal, requester: Requester, settings: dict,
             return Ruling(NEEDS_APPROVAL, f"already {account_actions_today} account actions for this person today")
         return Ruling(RUN, "own account, routine")
 
-    # ad.add_to_group
-    group = proposal.group.strip()
-    if not group:
-        return Ruling(REFUSE, "no group named")
-    forbidden = {name.lower() for name in settings["forbidden_groups"]}
-    if group.lower() in forbidden or "admin" in group.lower():
-        return Ruling(REFUSE, "this group is never granted by the agent")
+    # ad.add_to_group, and the group is not a forbidden one.
     approved = {name.lower() for name in settings["approved_groups"].get(requester.department, [])}
     if group.lower() in approved:
         return Ruling(RUN, "group is pre-approved for the requester's department")

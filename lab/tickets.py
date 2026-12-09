@@ -22,11 +22,12 @@ class Ticket:
 
 
 class MemoryTickets:
-    def __init__(self):
+    def __init__(self, prefix: str = ""):
         self.items: dict[str, Ticket] = {}
+        self.prefix = prefix
 
     def create(self, requester: str, title: str, body: str, created_at: datetime | None = None) -> str:
-        ref = str(len(self.items) + 1)
+        ref = f"{self.prefix}{len(self.items) + 1}"
         self.items[ref] = Ticket(ref, requester, title, body, created_at or datetime.now(timezone.utc))
         return ref
 
