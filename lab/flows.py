@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import time
 
 from psycopg.types.json import Jsonb
 
@@ -56,8 +57,26 @@ def approval_key() -> bytes:
     return key.encode()
 
 
-def sign(key: bytes, run_id: int, kind: str, username: str) -> str:
-    return hmac.new(key, f"{run_id}:{kind}:{username}".encode(), hashlib.sha256).hexdigest()
+VALID_SECONDS = 15 * 60
+
+
+def sign(key: bytes, run_id: int, kind: str, username: str, expires: int) -> str:
+    """The run's token: its expiry time and a signature over the run and that expiry.
+
+    The expiry travels inside the signed token, so changing a row in the
+    database cannot make an old token valid again.
+    """
+    signature = hmac.new(key, f"{run_id}:{kind}:{username}:{expires}".encode(), hashlib.sha256).hexdigest()
+    return f"{expires}.{signature}"
+
+
+def token_is_valid(key: bytes, token: str, run_id: int, kind: str, username: str, now: float | None = None) -> bool:
+    expires_text, _, _ = (token or "").partition(".")
+    if not expires_text.isdigit():
+        return False
+    expires = int(expires_text)
+    genuine = hmac.compare_digest(sign(key, run_id, kind, username, expires), token)
+    return genuine and (now if now is not None else time.time()) < expires
 
 
 def start(store, kind: str, username: str, approved_by: str = "owner", key: bytes | None = None) -> tuple[int, str]:
@@ -72,7 +91,7 @@ def start(store, kind: str, username: str, approved_by: str = "owner", key: byte
     run_id = store.value(
         "INSERT INTO lab.flow_runs (kind, username, approved_by, token_hash) VALUES (%s, %s, %s, '') RETURNING id",
         (kind, username, approved_by))
-    token = sign(key, run_id, kind, username)  # secret-scan: allow (computed at run time)
+    token = sign(key, run_id, kind, username, int(time.time()) + VALID_SECONDS)  # secret-scan: allow (computed at run time)
     store.run("UPDATE lab.flow_runs SET token_hash = %s WHERE id = %s", (_hash(token), run_id))
     store.audit(requested_by=approved_by, actor=approved_by, tool=f"{kind}.approve", target=username,
                 decision="approved", result="ok", params={"run": run_id})
@@ -88,12 +107,17 @@ class Flows:
     def step(self, run_id: int, token: str, name: str) -> dict:
         """Carry out one step of an approved run. Returns what it did."""
         run = self.store.one("SELECT *, now() > expires_at AS expired FROM lab.flow_runs WHERE id = %s", (run_id,))
-        # The token must be the signature of exactly this run, made with the approval
-        # key. What the table says about the token is not trusted for this.
-        if run is None or not hmac.compare_digest(
-                sign(self.key, run["id"], run["kind"], run["username"]), token or ""):
-            raise FlowError("unknown run or wrong token")
-        if run["status"] != "running" or run["expired"]:
+        # Whether the approval is genuine and still valid is decided from the signed
+        # token alone. Whether the run is already over is decided from the audit log,
+        # which cannot be edited. The flow_runs row, which other lab services could
+        # write to, is trusted for neither.
+        if run is None or not token_is_valid(self.key, token, run["id"], run["kind"], run["username"]):
+            raise FlowError("unknown run, wrong token, or the approval has expired")
+        over = self.store.value(
+            """SELECT count(*) FROM lab.audit_log
+               WHERE actor = 'n8n' AND params ->> 'run' = %s
+                 AND (tool = %s OR result = 'failed')""", (str(run_id), f"{run['kind']}.finish"))
+        if over or run["status"] != "running" or run["expired"]:
             raise FlowError("this run is finished or has expired")
         order = STEPS[run["kind"]]
         if name not in order:

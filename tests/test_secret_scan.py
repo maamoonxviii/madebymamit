@@ -34,6 +34,8 @@ class ScanLine(unittest.TestCase):
             "postgres://lab:${DB_PASSWORD}@db/lab",
             "ANTHROPIC_API_KEY=",
             "token_budget_per_day = 100000",
+            "token = secrets.token_urlsafe(32)",
+            "old_token = flows.sign(KEY, run2, kind, other, int(time.time()) - 5)",
         ):
             self.assertIsNone(secret_scan.scan_line(line), line)
 

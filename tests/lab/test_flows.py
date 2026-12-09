@@ -160,13 +160,40 @@ class Onboarding(FlowTest):
             self.flows.step(forged_run, forged_token, "account")
         # A token signed with a different key is just as useless.
         with self.assertRaises(flows.FlowError):
-            self.flows.step(forged_run, flows.sign(b"x" * 40, forged_run, "onboarding", username), "account")
+            self.flows.step(forged_run, flows.sign(b"x" * 40, forged_run, "onboarding", username, 9_999_999_999), "account")
         self.assertIsNone(self.directory.get(username))
         # And a service without the key cannot start a run at all.
         import os
         os.environ.pop("FLOW_APPROVAL_KEY", None)
         with self.assertRaises(flows.FlowError):
             flows.start(self.store, "onboarding", username)
+
+    def test_editing_the_run_row_cannot_bring_back_a_finished_or_expired_approval(self):
+        import time
+        username = self.hire()
+        run_id, token, _ = self.run_all("onboarding", username)
+        # Someone with write access to the table marks the finished run as running again.
+        self.store.run("""UPDATE lab.flow_runs SET status = 'running', finished_at = NULL, steps = '{}',
+                                 expires_at = now() + interval '1 day' WHERE id = %s""", (run_id,))
+        with self.assertRaises(flows.FlowError):
+            self.flows.step(run_id, token, "account")
+
+        # An expired approval stays expired whatever the table says.
+        other = self.hire()
+        run2 = self.store.value(
+            "INSERT INTO lab.flow_runs (kind, username, approved_by, token_hash) VALUES ('onboarding', %s, 'owner', '') RETURNING id",
+            (other,))
+        old_token = flows.sign(KEY, run2, "onboarding", other, int(time.time()) - 5)
+        with self.assertRaises(flows.FlowError):
+            self.flows.step(run2, old_token, "account")
+        # Changing the expiry inside the token breaks its signature.
+        stretched = "9999999999." + old_token.split(".", 1)[1]
+        with self.assertRaises(flows.FlowError):
+            self.flows.step(run2, stretched, "account")
+        self.assertIsNone(self.directory.get(other))
+        # A genuine, unexpired token for that same run still works.
+        self.flows.step(run2, flows.sign(KEY, run2, "onboarding", other, int(time.time()) + 60), "account")
+        self.assertIsNotNone(self.directory.get(other))
 
     def test_an_archived_odoo_user_is_never_switched_back_on(self):
         username = self.hire()

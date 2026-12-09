@@ -258,7 +258,7 @@ through the tunnel. Everything else on the VPS is unreachable from the server.
 ## When you are finished
 
 - [ ] Take a second snapshot: `virsh snapshot-create-as companylab-dc01 ad-ready`.
-- [ ] Note the date in `docs/changelog.md`. The evaluation runs out 180 days after installation.
+- [ ] Note the date in `docs/andringslogg.md`. The evaluation runs out 180 days after installation.
       `slmgr /dlv` on the server shows the days left, and `slmgr /rearm` extends it.
 
 ## Questions an interviewer may ask, with short answers

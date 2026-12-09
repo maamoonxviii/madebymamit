@@ -1,0 +1,47 @@
+# Incidentrapporter
+
+En rapport skrivs för varje verkligt, oplanerat fel i labbet. Filnamn:
+`ÅÅÅÅ-MM-DD-kort-namn.md`.
+
+## Rapporter
+
+Inga incidenter har inträffat i drift ännu. Labbet togs i drift 2026-12-09 och
+personalen och IT-agenten är inte påslagna.
+
+Fel som hittades av testerna innan driftstart är inte incidenter. De finns i
+ändringsloggen (`docs/andringslogg.md`) under "Fel som hittades innan driftstart".
+
+## Mall
+
+```
+# Incident ÅÅÅÅ-MM-DD: kort beskrivning
+
+## Sammanfattning
+Två meningar: vad hände och hur löstes det.
+
+## Tidslinje (svensk tid)
+| Tid | Händelse |
+|---|---|
+| | Felet uppstod |
+| | Felet upptäcktes (hur: larm, användare, slump) |
+| | Felet begränsades |
+| | Driften återställd |
+
+## Påverkan
+Vilka system, vilka personer, hur länge. Gick någon uppgift förlorad eller ut?
+
+## Grundorsak
+Orsaken, inte symptomet. Fråga "varför" tills svaret går att ändra.
+
+## Åtgärd
+Vad som gjordes för att återställa driften.
+
+## Förebyggande
+| Åtgärd | Test som visar att den fungerar | Klart |
+|---|---|---|
+
+## Vad som fungerade och inte
+Upptäcktes felet av övervakningen? Hur lång tid tog det? Vad saknades?
+
+## Summary in English
+```

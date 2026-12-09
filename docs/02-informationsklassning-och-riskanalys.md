@@ -1,0 +1,128 @@
+# Informationsklassning och riskanalys
+
+**Labbmiljö. Företaget och alla personer är fiktiva.** Klassningen görs ändå
+som för ett verkligt litet företag, eftersom syftet är att visa arbetssättet.
+Där labbets verkliga skyddsvärde skiljer sig från det fiktiva företagets står
+det utskrivet.
+
+Senast uppdaterad: 2026-12-09.
+
+## 1. Metod
+
+Varje informationsmängd klassas i tre avseenden på skalan 1–3:
+
+| Nivå | Konfidentialitet | Riktighet | Tillgänglighet |
+|---|---|---|---|
+| 1 | Öppen information | Fel märks och rättas lätt | Kan vara borta flera dagar |
+| 2 | Intern, skada om den sprids | Fel ger felaktiga beslut | Behövs inom en arbetsdag |
+| 3 | Känslig, allvarlig skada om den sprids | Fel ger allvarlig skada eller går inte att upptäcka | Behövs inom en timme |
+
+Risk bedöms som sannolikhet (1–3) gånger konsekvens (1–3). Värde 6 eller högre ska ha en åtgärd.
+
+## 2. Informationsklassning
+
+| Informationsmängd | System | K | R | T | Kommentar |
+|---|---|---|---|---|---|
+| Konton, grupper och lösenord | Active Directory (ersättningskatalog tills vidare) | 3 | 3 | 3 | Styr all åtkomst |
+| Inloggningssessioner och klientkonfiguration | Keycloak | 3 | 3 | 2 | Enkel inloggning |
+| Ärenden med fritext | GLPI | 2 | 2 | 2 | Kan innehålla personuppgifter i fritext |
+| Inventarieregister | GLPI | 1 | 2 | 1 | Utrustning per person |
+| Kunder, order, priser | Odoo | 2 | 3 | 2 | Affärskritiskt i ett verkligt företag |
+| Flödesdefinitioner och körningshistorik | n8n | 2 | 3 | 2 | Kan skapa och stänga konton |
+| Granskningslogg | databasen `lab` | 2 | 3 | 2 | Bevisvärde: får inte kunna ändras |
+| Händelser, publik del | databasen `lab`, `feed/` | 1 | 2 | 1 | Avsedd att visas publikt |
+| Händelser, privat del och facit | databasen `lab` | 2 | 2 | 1 | Facit får inte nå IT-agenten |
+| Hemligheter (`.env`) | VPS | 3 | 3 | 2 | Lösenord, API-nyckel, signeringsnyckel |
+| Säkerhetskopior | restic-arkiv | 3 | 3 | 2 | Innehåller allt ovan, krypterat |
+
+**Verkligt skyddsvärde i labbet:** personerna är påhittade, så det finns inga
+verkliga personuppgifter. Det som är verkligt värt att skydda är hemligheterna
+i `.env` (en riktig API-nyckel kostar pengar om den läcker), VPS:en som också
+kör andra webbplatser, och hemnätverket bakom den virtuella maskinen.
+
+## 3. Riskanalys per system
+
+S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
+
+### Active Directory och Windows Server (virtuell maskin på jojo2)
+
+| Risk | S | K | R | Åtgärd | Kvar |
+|---|---|---|---|---|---|
+| Den virtuella maskinen tas över och används för att nå hemnätverket | 1 | 3 | 3 | Eget nätverk; brandväggsregler på värden blockerar alla privata adresser; testas med `test_walls.sh` | Låg. Kräver ett fel i virtualiseringsprogramvaran |
+| Tjänstekontot för IT-agenten missbrukas | 2 | 3 | 6 | Delegerade rättigheter på två OU, inte medlem i någon admingrupp | Låg |
+| Utvärderingslicensen går ut | 3 | 1 | 3 | Påminnelse var 180:e dag i förvaltningsplanen | Låg |
+| Servern blir aldrig installerad och ersättningskatalogen blir permanent | 2 | 2 | 4 | Står som öppen punkt i systemkartan och i godkännandetestet | Medel |
+
+### Keycloak
+
+| Risk | S | K | R | Åtgärd | Kvar |
+|---|---|---|---|---|---|
+| Administratörskontot tas över | 1 | 3 | 3 | Slumpat lösenord, nås bara via SSH-tunnel | Låg |
+| Körs i onödan utan koppling och glöms bort vid uppdatering | 2 | 1 | 2 | Ingår i månatlig uppdatering | Låg |
+
+### GLPI
+
+| Risk | S | K | R | Åtgärd | Kvar |
+|---|---|---|---|---|---|
+| Standardkonton med kända lösenord ligger kvar | 3 | 3 | 9 | Bytta och avstängda; `tools/check_base.sh` kontrollerar | Låg |
+| Ärendetext försöker styra IT-agenten | 3 | 3 | 9 | Texten behandlas som uppgifter; åtgärdslistan kontrolleras i kod; testat med en modell som lyder texten | Låg |
+| Tjänstekonto med för breda rättigheter | 2 | 2 | 4 | Två konton med var sin profil (Hotliner, Technician) | Låg |
+| API:t nås utifrån | 1 | 2 | 2 | API-klienten tillåter bara labbets Docker-nätverk | Låg |
+
+### Odoo
+
+| Risk | S | K | R | Åtgärd | Kvar |
+|---|---|---|---|---|---|
+| Standardinloggningen admin/admin ligger kvar | 3 | 3 | 9 | Bytt; kontrolleras av `check_base.sh` | Låg |
+| Integrationen använder administratörskontot | 2 | 2 | 4 | **Ingen åtgärd ännu.** Eget integrationskonto med smalare rättigheter bör skapas | Medel |
+| En arkiverad användare aktiveras igen av misstag | 2 | 3 | 6 | Onboardingflödet vägrar och lämnar till IT-ansvarig; testat | Låg |
+| XML-RPC-gränssnittet tas bort i en kommande version | 2 | 1 | 2 | Byte till JSON-2 med API-nyckel planeras | Låg |
+
+### n8n
+
+| Risk | S | K | R | Åtgärd | Kvar |
+|---|---|---|---|---|---|
+| Någon i nätverket anropar flödets webhook | 2 | 3 | 6 | Varje steg kräver en signerad nyckel för en godkänd körning; n8n har inga lösenord | Låg |
+| Ägarkontot är inte skapat | 3 | 2 | 6 | **IT-ansvarig ska skapa kontot vid första besök.** Nås bara via SSH-tunnel | Medel tills det är gjort |
+| Gratisversionen saknar enkel inloggning | 3 | 1 | 3 | Accepteras; lokalt administratörskonto | Låg |
+
+### Labbtjänsterna och databasen `lab`
+
+| Risk | S | K | R | Åtgärd | Kvar |
+|---|---|---|---|---|---|
+| IT-agenten utför en felaktig eller skadlig åtgärd | 3 | 3 | 9 | Fast åtgärdslista i kod; riskfyllt väntar på godkännande; förbjudna grupper kan aldrig godkännas | Låg |
+| Granskningsloggen ändras i efterhand | 1 | 3 | 3 | Databasen vägrar ändring och radering; kedja av kontrollsummor; senaste summan sparas i säkerhetskopian | Låg |
+| Modellkostnaden skenar | 2 | 2 | 4 | Dygnstak och månadstak som kontrolleras före varje anrop; testat | Låg |
+| En labbtjänst förfalskar ett godkännande | 1 | 3 | 3 | Godkännanden signeras med en nyckel som bara två tjänster har; testat | Låg |
+| Testkörningar hamnar i kön för godkännande | 2 | 3 | 6 | Testkörningar utesluts ur kön och kan aldrig godkännas; testat | Låg |
+| Privat information kommer med i publika datafiler | 2 | 2 | 4 | Exporten loggar in med ett konto som bara kan läsa publika vyer; testat | Låg |
+
+### VPS och drift
+
+| Risk | S | K | R | Åtgärd | Kvar |
+|---|---|---|---|---|---|
+| Labbet påverkar övriga webbplatser på samma server | 2 | 3 | 6 | Minnestak per container; inga publika portar; egna Docker-nätverk | Medel. Servern har lite ledigt minne |
+| Disken går sönder och både labb och säkerhetskopia försvinner | 1 | 3 | 3 | **Ingen åtgärd ännu.** Kopia på annan plats saknas | Medel |
+| En säkerhetskopia går inte att läsa tillbaka | 2 | 3 | 6 | Månatligt återläsningstest som jämför radantal och kontrollsumma; larm om det uteblir | Låg |
+| Hemligheter hamnar i git | 2 | 3 | 6 | Kontroll före varje incheckning; `.env` kan inte checkas in | Låg |
+
+## 4. Öppna åtgärder
+
+| Nr | Åtgärd | Risk |
+|---|---|---|
+| 1 | Skapa ägarkontot i n8n | 6 |
+| 2 | Ordna en kopia av säkerhetskopian på annan plats | 3 |
+| 3 | Eget integrationskonto i Odoo i stället för administratörskontot | 4 |
+| 4 | Installera Active Directory och avveckla ersättningskatalogen | 4 |
+
+## Summary in English
+
+Information is classified for confidentiality, integrity and availability on a
+1–3 scale, and risks are scored as likelihood times consequence, per system.
+The highest risks before treatment were default logins in GLPI and Odoo, ticket
+text steering the AI agent, and the agent taking a wrong action; each is
+treated and tested. Four actions remain open: claim the n8n owner account,
+arrange an off-site backup copy, give the Odoo integration its own account, and
+install Active Directory so the stand-in directory can be retired. No real
+personal data exists in the lab; the things genuinely worth protecting are the
+secrets file, the shared VPS and the home network behind the virtual machine.

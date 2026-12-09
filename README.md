@@ -22,21 +22,36 @@ people, companies or personal data are in it.
 
 ## Status
 
-Stage 1 is in progress. `docs/acceptance/stage1.md` lists every part, its test
-and whether that test has passed. Only parts marked "Passed" exist.
+Stage 1 is built as far as it can be without three things only the owner can provide:
+the hand-built Windows Server, a model API key, and a Telegram bot.
+`docs/acceptance/stage1.md` lists every part, its test, and exactly what has and
+has not been proven. `docs/01-systemkarta-och-forvaltningsplan.md` describes what runs.
+
+What the owner needs to do, in order:
+
+1. **Claim the n8n owner account**: open http://localhost:19678 through the SSH tunnel below.
+2. **Model key**: create an API key in the Claude Console (linked to the Max plan's API credit)
+   and put it in `/opt/company-lab/.env` as `ANTHROPIC_API_KEY`. Then `docker compose up -d`.
+3. **Telegram**: create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_CHAT_ID`
+   in `.env`, then `docker compose up -d`.
+4. **Windows Server**: follow `docs/checklists/windows-server-ad.md`.
 
 ## Layout
 
 | Path | What |
 |------|------|
-| `config/lab.toml` | Settings: company, model names, spending caps, schedule. No secrets. |
+| `config/lab.toml` | Settings: company, model names, spending caps, schedule, the agent's allowlist. No secrets. |
+| `config/personas.toml`, `scenarios.toml` | The twelve fictional employees and what can happen to them. |
+| `config/eval_tickets.toml` | The 50-ticket test set with known correct outcomes. |
 | `.env.example` | The secrets that `.env` must hold. `.env` is never committed. |
-| `compose.yaml` | The containers: PostgreSQL, Keycloak, GLPI with MariaDB, Odoo, n8n. |
-| `deploy/` | Database start-up script and the Odoo image. |
-| `db/001_core.sql` | Events, audit log and model spending tables, all append-only. |
-| `tools/` | Secret scan, password generation, default-login hardening, base check. |
-| `tests/` | Tests. |
-| `docs/acceptance/` | Acceptance tests in plain words, with status. |
+| `compose.yaml` | The twelve containers. |
+| `db/` | Database structure: append-only core tables, working tables, scorecard views, feed views. |
+| `lab/` | The lab's own code: staff simulator, IT agent and its rule book, approvals, flows, monitor, feed. |
+| `n8n/` | The onboarding and offboarding workflows. |
+| `deploy/` | Database start-up script, Odoo image, cron schedule, and the VM host set-up for jojo2. |
+| `tools/` | Scripts run on the VPS: passwords, hardening, checks, backup, restore test, live tests. |
+| `tests/` | Tests that run on any machine with Docker. |
+| `docs/` | Documents in Swedish with English summaries, the Windows checklist, acceptance status. |
 
 ## Where it runs
 
@@ -59,17 +74,34 @@ ssh -L 19080:127.0.0.1:19080 -L 19081:127.0.0.1:19081 -L 19069:127.0.0.1:19069 -
 ```
 sh tools/make_env.sh                      # generate the passwords into .env
 # copy the orderkoll_core module into ./addons/
+mkdir -p feed && chown 10001 feed
 docker compose up -d postgres glpi-db
 docker compose run --rm odoo odoo -d madebymam -i base,sale_management,orderkoll_core --stop-after-init --load-language=sv_SE
 docker compose up -d
 sh tools/harden_defaults.sh               # replace the default Odoo and GLPI logins
+sh tools/glpi_bootstrap.sh                # API for the lab only, two service accounts
+docker compose run --rm -e GLPI_ADMIN_USER=glpi -e GLPI_ADMIN_PASSWORD lab-agent setup
+# import and publish the two workflows in n8n/, then restart n8n
+install -m 644 deploy/cron.company-lab /etc/cron.d/company-lab
 sh tools/check_base.sh                    # must end with exit code 0
+```
+
+## Everyday commands (on the VPS, in /opt/company-lab)
+
+```
+sh tools/check_base.sh                             # is everything healthy and closed?
+docker compose logs --tail 50 lab-agent            # what the IT agent has been doing
+docker compose run --rm lab-agent eval             # run the 50-ticket test now
+docker compose run --rm lab-agent eval claude-sonnet-5-5   # the same on another model
+docker compose run --rm lab-agent report           # last week's report
+docker compose run --rm lab-approver onboard fornamn.efternamn
+sh tools/backup.sh && sh tools/restore_test.sh
 ```
 
 ## Development
 
 ```
 make hooks   # once per clone: switch on the secret scan
-make test    # run the tests (they need Docker)
+make test    # every test (needs Docker)
 make scan    # scan every tracked file for secrets
 ```
