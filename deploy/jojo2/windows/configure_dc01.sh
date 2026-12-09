@@ -17,7 +17,16 @@ umask 077
 
 copy_scripts() {
     $SSH 'New-Item -ItemType Directory -Path C:\lab -Force | Out-Null'
-    $SCP 01-promote.ps1 02-structure.ps1 03-ldaps.ps1 04-tunnel.ps1 verify.ps1 staff.json Administrator@10.77.0.10:C:/lab/
+    # Windows PowerShell reads a script without a byte-order mark as the old
+    # Western code page, which turns å, ä and ö into stray quote characters.
+    # So each script is sent with the UTF-8 mark in front.
+    stage=$(mktemp -d)
+    for script in 01-promote.ps1 02-structure.ps1 03-ldaps.ps1 04-tunnel.ps1 verify.ps1; do
+        { printf '\357\273\277'; cat "$script"; } > "$stage/$script"
+    done
+    cp staff.json "$stage/"
+    $SCP "$stage"/* Administrator@10.77.0.10:C:/lab/
+    rm -rf "$stage"
 }
 run() { $SSH "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\$1"; }
 is_dc() { $SSH '(Get-ADDomain -ErrorAction Stop).DNSRoot' 2>/dev/null | grep -q 'corp.madebymam.com'; }
