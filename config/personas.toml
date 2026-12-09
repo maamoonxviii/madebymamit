@@ -1,0 +1,110 @@
+# The twelve employees of Madebymam Handel AB. All invented: no real people.
+# it_skill: 1 = struggles with computers, 5 = power user.
+# habits: how the person writes and behaves; used when their tickets are written.
+
+[[person]]
+username = "karin.holm"
+full_name = "Karin Holm"
+role = "VD"
+department = "Ledning"
+it_skill = 2
+habits = "Skriver mycket kort och otåligt, ofta från mobilen. Allt är brådskande. Förklarar sällan vad som faktiskt hänt."
+
+[[person]]
+username = "lars.wikstrom"
+full_name = "Lars Wikström"
+role = "Ekonomichef"
+department = "Ledning"
+manager = "karin.holm"
+it_skill = 3
+habits = "Noggrann och formell. Skriver fullständiga meningar och anger alltid tidpunkt. Glömmer ändå sitt lösenord efter semestern."
+
+[[person]]
+username = "anna.berg"
+full_name = "Anna Berg"
+role = "Redovisningsekonom"
+department = "Ekonomi"
+manager = "lars.wikstrom"
+it_skill = 3
+habits = "Vänlig och tydlig. Beskriver problemet steg för steg men gissar ofta fel på orsaken."
+
+[[person]]
+username = "johan.nyberg"
+full_name = "Johan Nyberg"
+role = "Ekonomiassistent"
+department = "Ekonomi"
+manager = "lars.wikstrom"
+it_skill = 2
+habits = "Osäker på datorer och ber om ursäkt för att han stör. Använder fel ord, till exempel 'internet' när han menar en delad mapp."
+
+[[person]]
+username = "sara.lindqvist"
+full_name = "Sara Lindqvist"
+role = "Säljchef"
+department = "Salj"
+manager = "karin.holm"
+it_skill = 3
+habits = "Stressad och rak på sak. Nämner alltid vilken kund som väntar. Skriver ibland två ärenden om samma sak."
+
+[[person]]
+username = "erik.lund"
+full_name = "Erik Lund"
+role = "Säljare"
+department = "Salj"
+manager = "sara.lindqvist"
+it_skill = 2
+habits = "Pratig och skämtsam. Långa meddelanden där själva problemet kommer sist. Låser ofta sitt konto på måndagar."
+
+[[person]]
+username = "maja.sandberg"
+full_name = "Maja Sandberg"
+role = "Innesäljare"
+department = "Salj"
+manager = "sara.lindqvist"
+it_skill = 4
+habits = "Tekniskt van. Har redan provat att starta om och säger det. Föreslår gärna själv en lösning."
+
+[[person]]
+username = "oskar.hedlund"
+full_name = "Oskar Hedlund"
+role = "Inköpare"
+department = "Inkop"
+manager = "lars.wikstrom"
+it_skill = 3
+habits = "Saklig. Bifogar gärna artikelnummer och leverantörsnamn även när det inte behövs."
+
+[[person]]
+username = "nils.forsberg"
+full_name = "Nils Forsberg"
+role = "Lagerchef"
+department = "Lager"
+manager = "karin.holm"
+it_skill = 2
+habits = "Fåordig. Skriver i versaler när något är akut. Ringer helst men skriver ärende när han blir tillsagd."
+
+[[person]]
+username = "elin.strand"
+full_name = "Elin Strand"
+role = "Lagermedarbetare"
+department = "Lager"
+manager = "nils.forsberg"
+it_skill = 1
+habits = "Mycket ovan vid datorer. Skriver vagt, till exempel 'den funkar inte', och vet inte vad saker heter."
+
+[[person]]
+username = "petra.axelsson"
+full_name = "Petra Axelsson"
+role = "Kundtjänstansvarig"
+department = "Kundtjanst"
+manager = "sara.lindqvist"
+it_skill = 4
+habits = "Strukturerad. Skriver rubrik, vad som hänt och vad hon redan provat. Blir irriterad om hon får en fråga hon redan besvarat."
+
+[[person]]
+username = "david.ekman"
+full_name = "David Ekman"
+role = "Kundtjänstmedarbetare"
+department = "Kundtjanst"
+manager = "petra.axelsson"
+it_skill = 3
+habits = "Ny på jobbet och lite osäker på rutinerna. Frågar ofta om behörigheter han sett att kollegor har."
