@@ -17,6 +17,11 @@ $nic = Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1
 Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ServerAddresses 127.0.0.1
 Set-DnsServerForwarder -IPAddress 9.9.9.9, 1.1.1.1 -UseRootHint $false
 
+# --- Time: the first domain controller is the clock for the whole domain, so it
+# --- takes its time from public time servers and not from the virtual hardware.
+w32tm /config /manualpeerlist:"0.se.pool.ntp.org 1.se.pool.ntp.org" /syncfromflags:manual /reliable:yes /update | Out-Null
+Restart-Service W32Time
+
 # --- OUs: containers that policies and admin rights can be attached to ---------
 function Ensure-OU($name, $path) {
     if (-not (Get-ADOrganizationalUnit -Filter "Name -eq '$name'" -SearchBase $path -SearchScope OneLevel)) {
