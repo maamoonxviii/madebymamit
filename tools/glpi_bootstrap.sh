@@ -1,0 +1,66 @@
+#!/bin/sh
+# Prepares GLPI for the lab services. Run on the VPS after first start.
+# Safe to run again. Prints no secret.
+#
+#   - switches on GLPI's REST API, for the lab's own containers only
+#   - creates two service accounts with only the profile each needs:
+#       lab-sim    files tickets on behalf of the simulated staff  (Hotliner)
+#       lab-agent  the IT agent: reads, answers and solves tickets  (Technician)
+set -eu
+cd "$(dirname "$0")/.."
+set -a; . ./.env; set +a
+: "${GLPI_SIM_PASSWORD:?run tools/make_env.sh first}" "${GLPI_AGENT_PASSWORD:?run tools/make_env.sh first}"
+SUBNET=$(docker network inspect company-lab_default --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}')
+export SUBNET GLPI_SIM_PASSWORD GLPI_AGENT_PASSWORD
+
+console() { docker compose exec -T glpi sh -c 'cd /var/www/glpi && bin/console "$@" --no-interaction' console "$@"; }
+
+console config:set enable_api 1 >/dev/null
+console config:set enable_api_login_credentials 1 >/dev/null
+console config:set language sv_SE >/dev/null 2>&1 || true
+
+# GLPI's built-in profile numbers: 5 = Hotliner, 6 = Technician.
+for account in lab-sim:5 lab-agent:6; do
+    name=${account%%:*}; profile=${account##*:}
+    # Created with a random throwaway password; the real one is set below as a
+    # hash, so it never appears on a command line.
+    docker compose exec -T glpi sh -c 'cd /var/www/glpi && bin/console user:create "$1" \
+        --password "$(head -c 24 /dev/urandom | base64)" --no-interaction' create "$name" >/dev/null 2>&1 || true
+    console user:grant "$name" --profile "$profile" --entity 0 --recursive >/dev/null
+done
+
+docker compose exec -T -e SUBNET -e GLPI_SIM_PASSWORD -e GLPI_AGENT_PASSWORD glpi php <<'PHP'
+<?php
+$db = new mysqli(getenv('GLPI_DB_HOST'), getenv('GLPI_DB_USER'), getenv('GLPI_DB_PASSWORD'),
+                 getenv('GLPI_DB_NAME'), (int) getenv('GLPI_DB_PORT'));
+foreach (['lab-sim' => 'GLPI_SIM_PASSWORD', 'lab-agent' => 'GLPI_AGENT_PASSWORD'] as $name => $variable) {
+    $hash = password_hash(getenv($variable), PASSWORD_BCRYPT);
+    $set = $db->prepare("UPDATE glpi_users SET password = ?, is_active = 1 WHERE name = ?");
+    $set->bind_param('ss', $hash, $name);
+    $set->execute();
+    echo "glpi: password set for $name\n";
+}
+// Each service account keeps exactly one profile, and logs in with it.
+foreach (['lab-sim' => 5, 'lab-agent' => 6] as $name => $profile) {
+    $user = $db->query("SELECT id FROM glpi_users WHERE name = '$name'")->fetch_assoc();
+    $id = (int) $user['id'];
+    $db->query("DELETE FROM glpi_profiles_users WHERE users_id = $id AND profiles_id <> $profile");
+    $db->query("UPDATE glpi_users SET profiles_id = $profile WHERE id = $id");
+    $has = $db->query("SELECT count(*) c FROM glpi_profiles_users WHERE users_id = $id AND profiles_id = $profile")->fetch_assoc();
+    echo "glpi: $name has profile $profile: " . ($has['c'] > 0 ? 'yes' : 'NO') . "\n";
+}
+// The API accepts calls from the lab's own container network and from nowhere else.
+[$network, $bits] = explode('/', getenv('SUBNET'));
+$start = ip2long($network);
+$end = $start + (1 << (32 - (int) $bits)) - 1;
+$db->query("UPDATE glpi_apiclients SET is_active = 0 WHERE name = 'full access from localhost'");
+$exists = $db->query("SELECT id FROM glpi_apiclients WHERE name = 'company-lab services'")->fetch_assoc();
+if ($exists) {
+    $db->query("UPDATE glpi_apiclients SET is_active = 1, ipv4_range_start = $start, ipv4_range_end = $end
+                WHERE id = " . (int) $exists['id']);
+} else {
+    $db->query("INSERT INTO glpi_apiclients (entities_id, is_recursive, name, is_active, ipv4_range_start, ipv4_range_end, dolog_method)
+                VALUES (0, 1, 'company-lab services', 1, $start, $end, 1)");
+}
+echo "glpi: API open to " . getenv('SUBNET') . " only\n";
+PHP

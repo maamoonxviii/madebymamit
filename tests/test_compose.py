@@ -49,7 +49,8 @@ class Compose(unittest.TestCase):
         text = (ROOT / "compose.yaml").read_text()
         for line in text.splitlines():
             if re.search(r"(PASSWORD|KEY|TOKEN|SECRET)\s*:", line):
-                self.assertRegex(line, r"\$\{[A-Z0-9_]+:\?", line)
+                # Either required from .env (${NAME:?...}) or optional and empty (${NAME:-}).
+                self.assertRegex(line, r"\$\{[A-Z0-9_]+:(\?|-\})", line)
 
 
 if __name__ == "__main__":
