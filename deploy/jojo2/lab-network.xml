@@ -1,0 +1,10 @@
+<!-- The Windows VM's own network. Only the VM lives on it.
+     No DHCP and no DNS from the host: the VM gets a fixed address by hand and
+     asks public DNS servers, so it never learns names from the home network. -->
+<network>
+  <name>companylab</name>
+  <forward mode="nat" dev="UPLINK"/>
+  <bridge name="virbr-lab" stp="on" delay="0"/>
+  <dns enable="no"/>
+  <ip address="10.77.0.1" netmask="255.255.255.0"/>
+</network>

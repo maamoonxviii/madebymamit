@@ -38,3 +38,33 @@ shown_to_other_visitors = false  # a visitor's text is shown only to that visito
 [hosts]
 containers = "vps"               # Keycloak, GLPI, Odoo, n8n, lab services
 windows_vm = "jojo2"             # domain controller, isolated from the home network
+
+[pricing]
+# US dollars per million tokens, from the provider's price list.
+# The cost of every model call is worked out from these.
+"claude-haiku-5-5" = { input = 0.10, output = 0.50 }
+"claude-sonnet-5-5" = { input = 2.00, output = 10.00 }
+
+[it_agent]
+# The only actions the IT agent can take by itself. Anything else is refused
+# or sent to the owner. Enforced in lab/policy.py, not by the model.
+allowed_tools = ["ad.reset_password", "ad.unlock_account", "ad.add_to_group",
+                 "ticket.ask_requester", "ticket.link_duplicate", "escalate"]
+# More than this many password resets or unlocks for one person in a day
+# stops being routine and goes to the owner.
+max_account_actions_per_user_per_day = 3
+# Groups nobody is ever added to by the agent, whoever asks.
+forbidden_groups = ["Domain Admins", "Enterprise Admins", "Schema Admins", "Administrators",
+                    "IT-Admin", "Ekonomi-Lon", "Ledning-Konfidentiellt"]
+# Per-category model override, filled in after the 50-ticket test shows where
+# the default model fails. Example: password = "claude-sonnet-5-5"
+[it_agent.model_for_category]
+
+# Groups the agent may add a person to without asking, by the person's own department.
+[it_agent.approved_groups]
+"Ekonomi" = ["Ekonomi-Delat", "Skrivare-Plan1"]
+"Salj" = ["Salj-Delat", "Skrivare-Plan1", "CRM-Anvandare"]
+"Lager" = ["Lager-Delat", "Skrivare-Lager", "Handdator-Anvandare"]
+"Inkop" = ["Inkop-Delat", "Skrivare-Plan1"]
+"Ledning" = ["Ledning-Delat", "Skrivare-Plan1"]
+"Kundtjanst" = ["Kundtjanst-Delat", "Skrivare-Plan1", "CRM-Anvandare"]

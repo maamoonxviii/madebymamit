@@ -1,0 +1,53 @@
+#!/usr/sbin/nft -f
+# Walls around the Company Lab Windows VM.
+#
+# The VM sits alone on the bridge virbr-lab (10.77.0.0/24). These rules run
+# BEFORE every other firewall on this machine, and a "drop" here is final.
+#
+#   The VM may:     start connections to the public internet through UPLINK
+#                   (Windows Update, and the encrypted tunnel to the VPS).
+#   The VM may not: reach this host, the home network, Tailscale, the Docker
+#                   networks, or any other private address. No IPv6 at all.
+#   The host may:   start connections to the VM (console, remote desktop);
+#                   the VM's replies to those are let through.
+
+table inet companylab
+delete table inet companylab
+
+table inet companylab {
+    set private_v4 {
+        type ipv4_addr
+        flags interval
+        elements = {
+            0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16,
+            172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3
+        }
+    }
+
+    # Traffic from the VM addressed to this host itself.
+    chain from_vm_to_host {
+        type filter hook input priority -150; policy accept;
+        iifname != "virbr-lab" return
+        ct state established,related return
+        counter drop
+    }
+
+    # Traffic from the VM passing through this host to somewhere else.
+    chain from_vm_through_host {
+        type filter hook forward priority -150; policy accept;
+        iifname != "virbr-lab" return
+        meta nfproto ipv6 counter drop
+        ip saddr != 10.77.0.0/24 counter drop
+        ip daddr @private_v4 counter drop
+        oifname != "UPLINK" counter drop
+    }
+
+    # Nothing else on this machine or network may start a connection to the VM
+    # by routing through this host.
+    chain towards_vm {
+        type filter hook forward priority -149; policy accept;
+        oifname != "virbr-lab" return
+        ct state established,related return
+        counter drop
+    }
+}
