@@ -6,3 +6,5 @@ __pycache__/
 /backups/
 /data/
 /addons/
+/feed/
+/reports/

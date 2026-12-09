@@ -19,6 +19,7 @@ for file in db/*.sql; do
 done
 docker exec -i "$ID-db" psql -q -v ON_ERROR_STOP=1 -U postgres -d lab <<'SQL'
 CREATE ROLE lab_writer LOGIN PASSWORD 'test-only' IN ROLE lab_app;  -- secret-scan: allow
+CREATE ROLE lab_reader LOGIN PASSWORD 'test-only' IN ROLE lab_feed;  -- secret-scan: allow
 SQL
 docker run --rm --network "$ID" -v "$PWD:/app:ro" -w /app --entrypoint python \
     -e LAB_DB_HOST=db -e LAB_DB_PASSWORD=test-only -e LAB_ROOT=/app \

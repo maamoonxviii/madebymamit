@@ -245,6 +245,25 @@ services:
       retries: 5
       start_period: 30s
 
+  # Writes the public data files. It logs in to the database with the
+  # read-only feed role and can write only to ./feed.
+  lab-feed:
+    <<: *lab
+    command: ["feed"]
+    environment:
+      LAB_DB_USER: lab_reader
+      LAB_DB_PASSWORD: ${LAB_FEED_DB_PASSWORD:?set in .env}
+      FEED_DIR: /feed
+    volumes:
+      - ./config:/app/config:ro
+      - ./feed:/feed
+    healthcheck:
+      test: ["CMD", "python", "-m", "lab.run", "alive", "feed"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
 volumes:
   postgres:
   glpi-db:

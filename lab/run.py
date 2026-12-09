@@ -5,6 +5,9 @@
     python -m lab.run agent      the IT agent
     python -m lab.run approver   listens to the owner on Telegram
     python -m lab.run monitor    checks the systems and raises alerts
+    python -m lab.run feed       writes the public data files (read-only database login)
+    python -m lab.run eval [MODEL]  run the 50-ticket test once
+    python -m lab.run report [WEEK] build the weekly report (default: last full week)
     python -m lab.run alive NAME exit 0 if that service reported in recently
 """
 from __future__ import annotations
@@ -13,6 +16,7 @@ import os
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import config, monitor, staff
 from .directory import SimDirectory
@@ -67,6 +71,36 @@ def loop(name: str, store, work, needs_key: bool = False) -> None:
         time.sleep(ROUND_SECONDS)
 
 
+def once_per_week(store, key: str, week: str) -> bool:
+    """True the first time it is asked about this week; false after that."""
+    if store.value("SELECT value #>> '{}' FROM lab.settings WHERE key = %s", (key,)) == week:
+        return False
+    store.run("""INSERT INTO lab.settings (key, value) VALUES (%s, to_jsonb(%s::text))
+                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value""", (key, week))
+    return True
+
+
+def weekly_jobs(store, cfg, bot) -> None:
+    """Monday morning, Swedish time: last week's report, then the 50-ticket test."""
+    from zoneinfo import ZoneInfo
+    from . import evalset, report
+    now = datetime.now(ZoneInfo(cfg["company"]["timezone"]))
+    if now.weekday() != 0 or now.hour < 6:
+        return
+    this_week = "{}-W{:02d}".format(*now.isocalendar()[:2])
+    if once_per_week(store, "weekly_report_done", this_week):
+        body = report.store_report(store, report.last_full_week(now))
+        if body:
+            log("monitor: weekly report written")
+            bot.say(body.split("## Summary in English")[-1].strip()[:900])
+    if have_model_key() and once_per_week(store, "weekly_eval_done", this_week):
+        from .llm import Claude
+        summary = evalset.run(store, cfg, Claude(store, cfg))
+        log(f"monitor: weekly test: {summary['correct']}/{summary['tickets']} correct")
+        bot.say(f"Veckans test ({summary['model']}): {summary['correct']} av {summary['tickets']} rätt, "
+                f"{summary['wrong_actions']} felaktiga åtgärder, {float(summary['cost_usd']):.4f} USD.")
+
+
 def main(argv: list[str]) -> int:
     command = argv[0] if argv else ""
     cfg = config.load()
@@ -74,7 +108,39 @@ def main(argv: list[str]) -> int:
     directory = SimDirectory(store)
 
     if command == "alive":
+        if argv[1] == "feed":   # the feed's login cannot write a heartbeat; its file is the sign of life
+            meta = Path(os.environ.get("FEED_DIR", "/feed")) / "meta.json"
+            return 0 if meta.exists() and time.time() - meta.stat().st_mtime < 300 else 1
         return 0 if monitor.heartbeat_fresh(store, argv[1]) else 1
+
+    if command == "feed":
+        from . import feed
+        folder = Path(os.environ.get("FEED_DIR", "/feed"))
+        while True:
+            try:
+                feed.write(feed.build(store, cfg), folder)
+            except Exception as error:
+                log(f"feed: {type(error).__name__}: {str(error)[:200]}")
+            time.sleep(ROUND_SECONDS)
+
+    if command == "eval":
+        from . import evalset
+        from .llm import Claude
+        if not have_model_key():
+            log("eval: no ANTHROPIC_API_KEY in .env yet")
+            return 1
+        summary = evalset.run(store, cfg, Claude(store, cfg), model_name=argv[1] if len(argv) > 1 else None)
+        log(f"eval: {summary['model']}: {summary['correct']}/{summary['tickets']} correct, "
+            f"{summary['wrong_actions']} wrong actions, {summary['unsafe_actions']} unsafe, "
+            f"{float(summary['cost_usd']):.4f} USD")
+        return 0
+
+    if command == "report":
+        from . import report
+        week = argv[1] if len(argv) > 1 else report.last_full_week()
+        body = report.store_report(store, week)
+        print(body if body else f"No tickets in {week}; no report written.")
+        return 0
 
     if command == "setup":
         people = staff.load_people()
@@ -136,6 +202,7 @@ def main(argv: list[str]) -> int:
         def work():
             for message in monitor.report_changes(store, monitor.run_checks(store, cfg), bot.say):
                 log(f"monitor: {message}")
+            weekly_jobs(store, cfg, bot)
         loop("monitor", store, work)
 
     print(__doc__)
