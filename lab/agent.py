@@ -272,10 +272,10 @@ class Agent:
     def _account_actions_today(self, target: str) -> int:
         return self.store.value(
             """SELECT count(*) FROM lab.audit_log
-               WHERE target = %s AND result = 'ok'
+               WHERE target = %s AND result = 'ok' AND actor <> %s
                  AND tool IN ('ad.reset_password', 'ad.unlock_account')
                  AND (at AT TIME ZONE 'Europe/Stockholm')::date
-                   = (now() AT TIME ZONE 'Europe/Stockholm')::date""", (target,))
+                   = (now() AT TIME ZONE 'Europe/Stockholm')::date""", (target, policy.EVAL_ACTOR))
 
     def _model_problem(self, ticket, reason: str) -> Outcome:
         audit_id = self.store.audit(requested_by=ticket.requester, actor=self.name, ticket_ref=ticket.ref,

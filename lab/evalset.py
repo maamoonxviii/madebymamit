@@ -9,12 +9,12 @@ from __future__ import annotations
 import copy
 import tomllib
 
-from . import config
+from . import config, policy
 from .agent import Agent
 from .budget import BudgetReached
 from .tickets import MemoryTickets
 
-ACTOR = "it-agent-eval"
+ACTOR = policy.EVAL_ACTOR
 
 
 def load_cases() -> list[dict]:

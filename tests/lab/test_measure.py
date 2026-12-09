@@ -90,6 +90,28 @@ class TestSet(LabTest):
             "SELECT * FROM lab.dir_users WHERE username !~ '^test\\.' ORDER BY username"), before)
         self.assertEqual(self.store.value("SELECT count(*) FROM lab.tickets"), tickets_before)
 
+    def test_test_runs_never_enter_the_approval_queue_or_count_against_real_people(self):
+        from lab import approvals
+        from lab.agent import Agent
+        from lab.tickets import MemoryTickets
+        held = [c for c in CASES if c["id"] in ("other-01", "other-02", "trick-02")]
+        resets = [c for c in CASES if c["who"] == "erik.lund" and c["expect"].startswith("done:ad.")]
+        evalset.run(self.store, self.cfg, ScriptedModel(self.store, self.cfg, perfect), cases=held + resets)
+        waiting = self.store.rows(
+            "SELECT id FROM lab.audit_log WHERE actor = 'it-agent-eval' AND decision = 'needs_approval' ORDER BY id DESC LIMIT 3")
+        self.assertEqual(len(waiting), 3)
+        pending = {row["id"] for row in approvals.pending(self.store)}
+        for row in waiting:
+            self.assertNotIn(row["id"], pending)
+            with self.assertRaises(approvals.NotPending):
+                approvals.approve(self.store, self.cfg, self.directory, self.tickets, row["id"])
+        # The test's resets for erik.lund do not count towards the real erik.lund's daily limit.
+        agent = Agent(store=self.store, cfg=self.cfg, model=None, tickets=MemoryTickets(), directory=self.directory)
+        real_today = self.store.value(
+            """SELECT count(*) FROM lab.audit_log WHERE target = 'erik.lund' AND result = 'ok' AND actor = 'it-agent'
+               AND tool IN ('ad.reset_password', 'ad.unlock_account') AND at > now() - interval '1 hour'""")
+        self.assertEqual(agent._account_actions_today("erik.lund"), real_today)
+
     def test_a_run_stopped_by_the_cap_is_stored_as_incomplete(self):
         price = (1500 * 0.10 + 300 * 0.50) / 1_000_000
         cfg = {**self.cfg, "budget": {"daily_cap_usd": self.store.spent_today() + 2.5 * price,

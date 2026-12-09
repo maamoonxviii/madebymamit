@@ -15,6 +15,11 @@ from dataclasses import dataclass
 
 RUN, NEEDS_APPROVAL, REFUSE = "run", "needs_approval", "refuse"
 
+# The name the agent runs under during the 50-ticket test. Rows written under
+# this name are test records: they never enter the approval queue and never
+# count towards a real person's daily limits.
+EVAL_ACTOR = "it-agent-eval"
+
 # Tools that change an account. Everything risky about them is checked below.
 ACCOUNT_TOOLS = {"ad.reset_password", "ad.unlock_account", "ad.add_to_group"}
 # Tools that only touch the ticket itself.
