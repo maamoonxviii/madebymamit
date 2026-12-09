@@ -127,6 +127,10 @@ foreach ($ou in $users, $left) {
 # also holds switches that would weaken an account (for example "no password
 # required"). Names and department are set when the account is created.
 dsacls $users /I:S /G "${agent}:RPWP;accountExpires;user" | Out-Null
+# Moving a leaver to Avslutade also needs write access to the two naming
+# attributes, because a move is recorded as a (possible) rename.
+dsacls $users /I:S /G "${agent}:WP;cn;user" | Out-Null
+dsacls $users /I:S /G "${agent}:WP;name;user" | Out-Null
 # Change who is a member of the groups in the Grupper OU. Grupper-Skyddade is not delegated.
 dsacls $groups /I:S /G "${agent}:RPWP;member;group" | Out-Null
 
