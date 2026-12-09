@@ -1,0 +1,29 @@
+# Company Lab settings. No secrets here: those live in .env.
+
+[company]
+name = "Madebymam Handel AB"
+fictional = true                 # shown on every public page and in every document
+timezone = "Europe/Stockholm"
+office_hours = ["08:00", "17:00"]
+staff_count = 12
+
+[models]
+# Model names live here only. Change them without touching code.
+staff = "claude-haiku-5-5"
+it_agent = "claude-haiku-5-5"
+
+[budget]
+# Hard stop. When today's spending (Swedish calendar day) reaches this,
+# no further model call is made until tomorrow.
+daily_cap_usd = 0.10
+
+[sessions]
+# The company is asleep unless a session is running. Nothing is spent while asleep.
+length_minutes = 30
+max_per_day = 4
+# One session plays through this many simulated office hours.
+simulated_hours_per_session = 4
+
+[hosts]
+containers = "vps"               # Keycloak, GLPI, Odoo, n8n, lab services
+windows_vm = "jojo2"             # domain controller, isolated from the home network

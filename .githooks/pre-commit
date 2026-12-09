@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks a commit that contains secrets. Enable once with: make hooks
+exec python3 "$(git rev-parse --show-toplevel)/tools/secret_scan.py"
