@@ -11,6 +11,7 @@ login does not get an Odoo account created for them.
 """
 import json
 import os
+import re
 import secrets
 import string
 import subprocess
@@ -99,23 +100,38 @@ def setup():
         odoo("auth.oauth.provider", "write", others, {"enabled": False})
     print(f"Odoo login provider '{PROVIDER}': in place; {len(others)} other providers switched off")
 
-    # Tie each employee's Odoo user to their Keycloak identity.
+    # Tie each employee's existing Odoo user to their Keycloak identity.
+    #
+    # This must never hand an Odoo account to the wrong person, so it is strict:
+    #   - only logins of the form firstname.lastname (never "admin" or a service login)
+    #   - only Odoo users that already exist; accounts are created by onboarding, not here
+    #   - never an Odoo administrator, whatever the login is called
+    #   - never an archived user
+    group = odoo("ir.model.data", "search_read", [["module", "=", "base"], ["name", "=", "group_system"]],
+                 fields=["res_id"])
+    admins = set()
+    for field in ("all_group_ids", "group_ids", "groups_id"):
+        try:
+            admins = set(odoo("res.users", "search", [[field, "in", [group[0]["res_id"]]]], context={"active_test": False}))
+            break
+        except xmlrpc.client.Fault:
+            continue
+    else:
+        sys.exit("could not work out who the Odoo administrators are; nothing was linked")
     status, users = call("GET", f"/admin/realms/{REALM}/users?max=200", token)
-    linked = 0
+    linked = skipped = 0
     for person in users:
         login = person["username"]
-        if login.startswith("itest."):
+        if not re.fullmatch(r"[a-z]+\.[a-z]+", login) or login.startswith("itest."):
             continue
-        name = " ".join(filter(None, [person.get("firstName"), person.get("lastName")])) or login
         existing = odoo("res.users", "search_read", [["login", "=", login]], fields=["id", "active"],
                         context={"active_test": False})
-        if existing and not existing[0]["active"]:
-            continue    # archived on purpose: never switched back on from here
-        user_id = existing[0]["id"] if existing else odoo("res.users", "create", {
-            "name": name, "login": login, "email": f"{login}@madebymam.example"})
-        odoo("res.users", "write", [user_id], {"oauth_provider_id": provider_id, "oauth_uid": person["id"]})
+        if not existing or not existing[0]["active"] or existing[0]["id"] in admins or existing[0]["id"] in (1, 2):
+            skipped += 1
+            continue
+        odoo("res.users", "write", [existing[0]["id"]], {"oauth_provider_id": provider_id, "oauth_uid": person["id"]})
         linked += 1
-    print(f"Odoo users tied to their company login: {linked}")
+    print(f"Odoo users tied to their company login: {linked} (left alone: {skipped}; Odoo administrators: {len(admins)})")
     return provider_id
 
 
@@ -186,6 +202,8 @@ def check():
         ok("Odoo refuses a made-up token", "oauth_error" in location or status >= 400, f"HTTP {status} -> {location}")
         sara = odoo("res.users", "search_read", [["login", "=", "sara.lindqvist"]], fields=["oauth_uid"])
         ok("the real staff are tied to their company login", bool(sara) and bool(sara[0]["oauth_uid"]))
+        boss = odoo("res.users", "search_read", [["login", "=", "admin"]], fields=["oauth_uid"], context={"active_test": False})
+        ok("the Odoo administrator is not tied to any company login", bool(boss) and not boss[0]["oauth_uid"])
     finally:
         if odoo_user:
             try:
