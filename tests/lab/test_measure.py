@@ -295,9 +295,9 @@ class Monitoring(LabTest):
             return [m for m in monitor.report_changes(self.store, problems, sent.append) if "glpi" in m.lower()]
 
         round_(True)
-        self.assertEqual(round_(False), ["LARM: glpi svarar inte"])
+        self.assertEqual(round_(False), ["ALERT: glpi is not answering\nLARM: glpi svarar inte"])
         self.assertEqual(round_(False), [])                      # still down: no second alert
-        self.assertEqual(round_(True), [f"Åtgärdat: {check} fungerar igen"])
+        self.assertEqual(round_(True), [f"Fixed: {monitor.english(check)} is working again\nÅtgärdat: {check} fungerar igen"])
         self.assertEqual(round_(True), [])
         kinds = [e["kind"] for e in self.store.rows(
             "SELECT kind FROM lab.events WHERE subject = %s ORDER BY id DESC LIMIT 2", (check,))]
@@ -328,4 +328,4 @@ class Monitoring(LabTest):
             raise ConnectionError("no network")
         problems = {"x-check": "x är nere"}
         self.store.run("UPDATE lab.settings SET value = '{}' WHERE key = 'monitor_state'")
-        self.assertEqual(monitor.report_changes(self.store, problems, broken), ["LARM: x är nere"])
+        self.assertEqual(monitor.report_changes(self.store, problems, broken), ["ALERT: x är nere\nLARM: x är nere"])

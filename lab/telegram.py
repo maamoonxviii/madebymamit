@@ -14,6 +14,11 @@ import urllib.request
 from . import approvals
 
 
+def both(english: str, swedish: str) -> str:
+    """One message in both languages: English first, then Swedish."""
+    return f"EN\n{english}\n\nSV\n{swedish}"
+
+
 class Bot:
     def __init__(self, token: str | None = None, owner_chat_id: str | None = None, send=None, start_flow=None):
         self.token = token or os.environ.get("TELEGRAM_BOT_TOKEN", "")
@@ -46,13 +51,22 @@ class Bot:
         self._send("sendMessage", payload)
 
     # -- what the agent calls -------------------------------------------------
-    def notify_owner(self, *, kind: str, ticket, audit_id: int, summary: str, proposed: str) -> None:
-        heading = {"approval": "Godkännande krävs", "escalation": "Ärende till dig",
-                   "refused": "Åtgärd nekad av reglerna", "failed": "Åtgärd misslyckades"}.get(kind, kind)
-        text = (f"{heading} — ärende #{ticket.ref}\n"
-                f"Från: {ticket.requester}\nRubrik: {ticket.title}\n\n"
-                f"Sammanfattning: {summary or '-'}\nFörslag: {proposed or '-'}")
-        buttons = [("Godkänn", f"ok:{audit_id}"), ("Avslå", f"no:{audit_id}")] if kind == "approval" else None
+    def notify_owner(self, *, kind: str, ticket, audit_id: int, summary: str, proposed: str,
+                     summary_en: str = "", proposed_en: str = "", title_en: str = "") -> None:
+        """Tell the owner about a ticket, in English and then in Swedish."""
+        english, swedish = {"approval": ("Approval needed", "Godkännande krävs"),
+                            "escalation": ("A ticket for you", "Ärende till dig"),
+                            "refused": ("Action refused by the rules", "Åtgärd nekad av reglerna"),
+                            "failed": ("Action failed", "Åtgärd misslyckades")}.get(kind, (kind, kind))
+        text = both(
+            f"{english} — ticket #{ticket.ref}\n"
+            f"From: {ticket.requester}\nSubject: {title_en or ticket.title}\n\n"
+            f"Summary: {summary_en or summary or '-'}\nProposal: {proposed_en or proposed or '-'}",
+            f"{swedish} — ärende #{ticket.ref}\n"
+            f"Från: {ticket.requester}\nRubrik: {ticket.title}\n\n"
+            f"Sammanfattning: {summary or '-'}\nFörslag: {proposed or '-'}")
+        buttons = ([("Approve / Godkänn", f"ok:{audit_id}"), ("Deny / Avslå", f"no:{audit_id}")]
+                   if kind == "approval" else None)
         self.say(text, buttons)
 
     # -- what the owner sends back ---------------------------------------------
@@ -71,7 +85,7 @@ class Bot:
             if action in ("hire", "leave") and self._start_flow is not None:
                 kind = {"hire": "onboarding", "leave": "offboarding"}[action]
                 worked, message = self._start_flow(store, kind, number, "owner")
-                answer = ("Klart: " if worked else "Gick inte: ") + message
+                answer = ("Done / Klart: " if worked else "Did not work / Gick inte: ") + message
                 if self.configured:
                     self._send("answerCallbackQuery", {"callback_query_id": press.get("id"), "text": answer[:190]})
                     self.say(answer)
@@ -81,15 +95,15 @@ class Bot:
             try:
                 if action == "ok":
                     result = approvals.approve(store, cfg, directory, tickets, int(number))
-                    answer = f"Godkänt och utfört: {result}"
+                    answer = f"Approved and done / Godkänt och utfört: {result}"
                 else:
                     approvals.deny(store, tickets, int(number))
-                    answer = "Avslaget."
+                    answer = "Denied. / Avslaget."
             except approvals.NotPending as problem:
-                answer = f"Inget gjordes: {problem}"
+                answer = f"Nothing was done / Inget gjordes: {problem}"
             if self.configured:
                 self._send("answerCallbackQuery", {"callback_query_id": press.get("id"), "text": answer[:190]})
-                self.say(f"Åtgärd {number}: {answer}")
+                self.say(f"Action / Åtgärd {number}: {answer}")
             return answer
 
         text = str((message or {}).get("text", "")).strip().lower()
@@ -97,19 +111,22 @@ class Bot:
             store.run("""INSERT INTO lab.settings (key, value) VALUES ('paused', 'true')
                          ON CONFLICT (key) DO UPDATE SET value = 'true'""")
             store.event("lab.paused", "owner")
-            self.say("Personalen är pausad. /resume startar igen.")
+            self.say(both("The staff are paused. /resume starts them again.",
+                          "Personalen är pausad. /resume startar igen."))
             return "paused"
         if text == "/resume":
             store.run("""INSERT INTO lab.settings (key, value) VALUES ('paused', 'false')
                          ON CONFLICT (key) DO UPDATE SET value = 'false'""")
             store.event("lab.resumed", "owner")
-            self.say("Personalen är igång igen.")
+            self.say(both("The staff are working again.", "Personalen är igång igen."))
             return "resumed"
         if text == "/status":
             waiting = len(approvals.pending(store))
-            self.say(f"Väntar på godkännande: {waiting}\n"
-                     f"Kostnad i dag: {store.spent_today():.4f} USD\n"
-                     f"Kostnad denna månad: {store.spent_this_month():.4f} USD")
+            today, month = store.spent_today(), store.spent_this_month()
+            self.say(both(f"Waiting for approval: {waiting}\n"
+                          f"Cost today: {today:.4f} USD\nCost this month: {month:.4f} USD",
+                          f"Väntar på godkännande: {waiting}\n"
+                          f"Kostnad i dag: {today:.4f} USD\nKostnad denna månad: {month:.4f} USD"))
             return "status"
         return "ignored: unknown message"
 
@@ -126,11 +143,14 @@ class Bot:
         for event in waiting:
             hire = event["kind"] == "staff.hire_announced"
             details = event["public_data"]
-            text = (f"Ny medarbetare anmäld: {details.get('name')} ({event['subject']}), "
-                    f"{details.get('role', '')}, {details.get('department')}.\nStarta onboarding?" if hire else
-                    f"Avslut anmält: {details.get('name')} ({event['subject']}), {details.get('department')}.\n"
-                    "Starta offboarding?")
-            self.say(text, [("Starta", f"{'hire' if hire else 'leave'}:{event['subject']}")])
+            who = f"{details.get('name')} ({event['subject']})"
+            text = both(f"New hire announced: {who}, {details.get('role', '')}, {details.get('department')}.\n"
+                        "Start onboarding?",
+                        f"Ny medarbetare anmäld: {who}, {details.get('role', '')}, {details.get('department')}.\n"
+                        "Starta onboarding?") if hire else both(
+                f"Departure announced: {who}, {details.get('department')}.\nStart offboarding?",
+                f"Avslut anmält: {who}, {details.get('department')}.\nStarta offboarding?")
+            self.say(text, [("Start / Starta", f"{'hire' if hire else 'leave'}:{event['subject']}")])
             store.event("flow.offered", "approver", str(event["id"]))
         return len(waiting)
 

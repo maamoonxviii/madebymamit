@@ -240,7 +240,7 @@ class StaffChangesOnTelegram(AgentTest):
         self.assertEqual(bot.handle_update(press, **args), "ignored: not the owner")
         self.assertEqual(started, [])
         press["callback_query"]["from"]["id"] = 111
-        self.assertEqual(bot.handle_update(press, **args), "Klart: run 1: done")
+        self.assertEqual(bot.handle_update(press, **args), "Done / Klart: run 1: done")
         self.assertEqual(started, [("onboarding", "tove.hallgren", "owner")])
         self.assertGreater(event_id, 0)
 

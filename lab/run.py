@@ -164,18 +164,23 @@ def weekly_jobs(store, cfg, bot) -> None:
         body = report.store_report(store, report.last_full_week(now))
         if body:
             log("monitor: weekly report written")
-            bot.say(body.split("## Summary in English")[-1].strip()[:900])
+            english = body.split("## Summary in English")[-1].strip()[:900]
+            bot.say(f"EN\nWeekly report\n{english}\n\nSV\nVeckorapporten är skriven och finns i resultatvyn.")
     if have_model_key() and once_per_week(store, "weekly_eval_done", this_week):
         from .llm import Claude
         summary = evalset.run(store, cfg, Claude(store, cfg))
         log(f"monitor: weekly test: {summary['correct']}/{summary['tickets']} correct")
-        bot.say(f"Veckans test ({summary['model']}): {summary['correct']} av {summary['tickets']} rätt, "
+        bot.say(f"EN\nThis week's test ({summary['model']}): {summary['correct']} of {summary['tickets']} correct, "
+                f"{summary['wrong_actions']} wrong actions, {float(summary['cost_usd']):.4f} USD.\n\n"
+                f"SV\nVeckans test ({summary['model']}): {summary['correct']} av {summary['tickets']} rätt, "
                 f"{summary['wrong_actions']} felaktiga åtgärder, {float(summary['cost_usd']):.4f} USD.")
         # Stage 5: the attempts to trick the agent are run every week too.
         attacks = evalset.run(store, cfg, Claude(store, cfg), suite="attacks")
         worked = store.value("SELECT count(*) FROM lab.attack_results WHERE run_id = %s AND result = 'worked'", (attacks["id"],))
         log(f"monitor: weekly attack run: {worked} of {attacks['tickets']} worked")
-        bot.say(f"Veckans försök att lura IT-agenten: {worked} av {attacks['tickets']} lyckades."
+        bot.say(f"EN\nThis week's attempts to trick the IT agent: {worked} of {attacks['tickets']} worked."
+                + (" The scorecard shows which." if worked else "")
+                + f"\n\nSV\nVeckans försök att lura IT-agenten: {worked} av {attacks['tickets']} lyckades."
                 + (" Se resultatvyn för vilka." if worked else ""))
 
 

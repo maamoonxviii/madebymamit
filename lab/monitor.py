@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -73,6 +74,37 @@ def run_checks(store, cfg, probe=http_ok) -> dict[str, str]:
     return problems
 
 
+# The checks and their problems are named in Swedish, which is what the public
+# view and the documents use. Telegram messages carry English as well.
+_ENGLISH = [
+    (r"^labbtjänsten (\S+) har stannat$", r"the lab service \1 has stopped"),
+    (r"^tjänsten (\S+)$", r"the lab service \1"),
+    (r"^(\S+) svarar inte$", r"\1 is not answering"),
+    (r"^(\S+) svarar$", r"\1"),
+    (r"^granskningsloggen är ändrad vid rad (\d+)$", r"the audit log has been changed at row \1"),
+    (r"^granskningslogg$", "the audit log"),
+    (r"^(\S+) av (\S+) USD använt denna månad$", r"\1 of \2 USD used this month"),
+    (r"^månadsbudget$", "the monthly budget"),
+    (r"^ingen backup har körts$", "no backup has run"),
+    (r"^senaste backupen är (\d+) timmar gammal$", r"the latest backup is \1 hours old"),
+    (r"^backup$", "the backup"),
+    (r"^inget återläsningstest har körts$", "no restore test has run"),
+    (r"^senaste återläsningstestet misslyckades$", "the latest restore test failed"),
+    (r"^senaste återläsningstestet är (\d+) dagar gammalt$", r"the latest restore test is \1 days old"),
+    (r"^återläsningstest$", "the restore test"),
+    (r"^bara (\S+) ledigt diskutrymme$", r"only \1 free disk space"),
+    (r"^diskutrymme$", "disk space"),
+]
+
+
+def english(text: str) -> str:
+    """A check name or problem in English. Unknown text is returned as it is."""
+    for pattern, replacement in _ENGLISH:
+        if re.match(pattern, text):
+            return re.sub(pattern, replacement, text)
+    return text
+
+
 def report_changes(store, problems: dict[str, str], say) -> list[str]:
     """Compare with the last round; alert on what changed. Returns the messages sent."""
     before = store.value("SELECT value FROM lab.settings WHERE key = 'monitor_state'") or {}
@@ -81,10 +113,10 @@ def report_changes(store, problems: dict[str, str], say) -> list[str]:
         was = before.get(check, "")
         if problem and not was:
             store.event("alert.raised", "monitor", check, public={"check": check, "problem": problem})
-            sent.append(f"LARM: {problem}")
+            sent.append(f"ALERT: {english(problem)}\nLARM: {problem}")
         elif was and not problem:
             store.event("alert.cleared", "monitor", check, public={"check": check})
-            sent.append(f"Åtgärdat: {check} fungerar igen")
+            sent.append(f"Fixed: {english(check)} is working again\nÅtgärdat: {check} fungerar igen")
     store.run("""INSERT INTO lab.settings (key, value) VALUES ('monitor_state', %s)
                  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value""", (Jsonb(problems),))
     for message in sent:
