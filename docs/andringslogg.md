@@ -49,6 +49,13 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 
 | 2026-12-10: kontorsvyn är ett pixelspel där besökaren går runt; engelsk text för ärenden (personalen skriver en engelsk kopia, äldre ärenden översattes en gång) | Granskad i webbläsare på engelska och svenska mot riktiga händelser; `tests/lab` godkända |
 
+| 2026-12-10: sabotörens tre återstående fel (full disk, utgånget certifikat, felaktig version); kontroll av disk och certifikat i övervakningen | Sju av åtta fel körda i drift, alla upptäckta av övervakningen (27 s till 263 s) |
+| 2026-12-10: nattlig kopia av säkerhetskopian utanför servern; nattlig export av katalogen och veckovis avbild av domänkontrollanten; larm när någon av dem saknas | Första kopian, exporten och avbilden (27 GB) gjorda och registrerade |
+| 2026-12-10: onboardingflödet använder ett eget smalt GLPI-konto i stället för administratörens | Kontot nekas ärenden, inställningar, profiler och att göra någon till administratör; flödesprovet 18 av 18 |
+| 2026-12-10: enkel inloggning provad i riktig webbläsare med tillfälligt konto | GLPI (SAML) och Odoo (OpenID Connect) |
+| 2026-12-10 19.48–22.02: filen med katalogens rotcertifikat saknades på servern efter en synkning som raderade filer som inte fanns i källan. Återställd från en identisk kopia; inga fel hann uppstå (kontoret var stängt). Filen finns nu även i källmappen | Katalogen svarar; 19 kopior med samma kontrollsumma jämförda |
+| 2026-12-10 22.04: en nyanställning (Alva Thulin, Kundtjänst) anmäld för hand, för att prova frågan med knapp i Telegram | Frågan skickad; väntar på IT-ansvarigs svar |
+
 ### Planerade tester i drift
 
 | Tid | Test | Resultat |
