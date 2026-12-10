@@ -10,28 +10,28 @@ people, companies or personal data are in it.
 
 ## How it is set up
 
-- **Hosting:** containers run on the VPS. The Windows Server VM runs on a second
+- **Hosting:** containers run on a VPS. The Windows Server VM runs on a second
   machine, walled off from the network it sits in, and reaches the VPS through an
   outbound encrypted tunnel. Nothing connects in to the home network.
 - **Real time:** the staff work during Swedish office hours on weekdays, about
   ten tickets a day. Outside office hours the office is closed and only real
-  night jobs run. The public view will offer a labelled replay of the latest
-  real working day for visitors who arrive when it is closed.
+  night jobs run. The public view replays the latest real working day, labelled
+  as a replay, for visitors who arrive when it is closed.
 - **Spending:** hard daily and monthly caps in `config/lab.toml`.
 
 ## Status
 
 All five stages are built. Two things are still running or waiting:
 
-- **Stage 1's last line**: the company must run unattended for 72 hours with at least 30 tickets.
-  That run starts when the office opens on 2026-12-10.
+- **The long run:** stage 1 is complete when the company has run unattended for
+  72 hours with at least 30 tickets. That run started on 2026-12-10.
 - **The saboteur** (stage 4) switches itself on from 2026-12-14, after that run.
 
 `docs/acceptance/stage1.md` and `docs/acceptance/stages2-5.md` list every part, its test, and
 exactly what has and has not been proven. `docs/01-systemkarta-och-forvaltningsplan.md`
 describes what runs, and has a section on what is not finished.
 
-The public view is at https://madebymam.com (desktop icon "Company lab") and
+The public view is a small office game at https://madebymam.com (desktop icon "Company lab"), with a plain version at
 https://madebymam.com/plain/office/. Its code is in the `amigaportfolio` repo.
 
 ## Layout
