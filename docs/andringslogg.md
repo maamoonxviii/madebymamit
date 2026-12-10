@@ -47,6 +47,8 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | 2026-12-10: samma 50 ärenden körda på Sonnet för jämförelse | Sonnet 50 av 50 för 0,196 USD; Haiku 49 av 50 för 0,009 USD. Haiku behålls |
 | 2026-12-10: kontorsvyn omgjord till en rörlig teckenbild | Granskad i webbläsare mot riktiga händelser |
 
+| 2026-12-10: kontorsvyn är ett pixelspel där besökaren går runt; engelsk text för ärenden (personalen skriver en engelsk kopia, äldre ärenden översattes en gång) | Granskad i webbläsare på engelska och svenska mot riktiga händelser; `tests/lab` godkända |
+
 ### Planerade tester i drift
 
 | Tid | Test | Resultat |
