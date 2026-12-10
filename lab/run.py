@@ -240,6 +240,25 @@ def main(argv: list[str]) -> int:
                 log(f"feed: {type(error).__name__}: {str(error)[:200]}")
             time.sleep(ROUND_SECONDS)
 
+    if command == "translate":
+        # English for staff tickets written before the staff wrote it themselves.
+        from .llm import Claude
+        from .staff import TICKET_SCHEMA
+        model = Claude(store, cfg)
+        todo = store.rows("""SELECT t.ticket_ref, t.title, t.body FROM lab.tickets t
+                             LEFT JOIN lab.ticket_english e USING (ticket_ref)
+                             WHERE e.ticket_ref IS NULL AND t.requester !~ '^test\\.' ORDER BY t.created_at""")
+        for row in todo:
+            answer, _ = model.ask_json(
+                caller="system", purpose="translate_ticket", model=cfg["models"]["staff"],
+                system="Translate this Swedish helpdesk ticket into plain English, keeping its tone. "
+                       "Return the Swedish unchanged in title and body, and the English in title_en and body_en.",
+                user=f"Title: {row['title']}\n\n{row['body']}", schema=TICKET_SCHEMA, max_tokens=2000)
+            store.run("INSERT INTO lab.ticket_english (ticket_ref, title_en, body_en) VALUES (%s, %s, %s)",
+                      (row["ticket_ref"], str(answer["title_en"])[:200], str(answer["body_en"])[:4000]))
+        log(f"translate: {len(todo)} tickets")
+        return 0
+
     if command in ("eval", "attacks"):
         from . import evalset
         from .llm import Claude

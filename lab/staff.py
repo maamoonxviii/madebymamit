@@ -18,10 +18,12 @@ from .budget import BudgetReached
 from .llm import ModelProblem
 
 TICKET_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["title", "body"],
+    "type": "object", "additionalProperties": False, "required": ["title", "body", "title_en", "body_en"],
     "properties": {
-        "title": {"type": "string", "description": "Ticket subject line, as this person would write it."},
+        "title": {"type": "string", "description": "Ticket subject line in Swedish, as this person would write it."},
         "body": {"type": "string", "description": "The ticket text, in Swedish."},
+        "title_en": {"type": "string", "description": "The same subject line in plain English."},
+        "body_en": {"type": "string", "description": "The same ticket text in plain English, same tone."},
     },
 }
 
@@ -178,7 +180,10 @@ class Office:
             (ref, username, scenario["id"], fault_id, title, body, now, scenario["category"], truth))
         self.store.event("ticket.created", username, ref,
                          public={"requester": username, "department": person["department"],
-                                 "title": title, "body": body},
+                                 "title": title, "body": body,
+                                 # For the public view's English version. The agent reads the Swedish.
+                                 "title_en": str(text.get("title_en", "")).strip()[:200],
+                                 "body_en": str(text.get("body_en", "")).strip()[:4000]},
                          private={"scenario": scenario["id"], "fault_id": fault_id,
                                   "cost_usd": usage["cost_usd"]})
         return ref

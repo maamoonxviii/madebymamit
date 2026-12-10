@@ -106,7 +106,12 @@ class Limits(VisitorTest):
         outcomes = [sandbox.handle(self.TEXT, session, address).get("reason", "handled") for _ in range(3)]
         self.assertEqual(outcomes, ["handled", "handled", "session_limit"])
         self.assertTrue(sandbox.handle(self.TEXT, f"session-{unique_word()}", address)["ok"])
-        self.assertEqual(len(self.model.calls), 3)
+        # Three tickets were handled. On the English page each also has its note translated.
+        self.assertEqual(len([c for c in self.model.calls if c["purpose"] != "translate_note"]), 3)
+        self.assertEqual(len([c for c in self.model.calls if c["purpose"] == "translate_note"]), 3)
+        calls = len(self.model.calls)
+        self.assertTrue(sandbox.handle(self.TEXT, f"session-{unique_word()}", address, swedish=True)["ok"])
+        self.assertEqual(len(self.model.calls), calls + 1)  # the Swedish page needs no translation
 
     def test_six_per_address_a_day_whatever_the_session(self):
         sandbox = self.sandbox()

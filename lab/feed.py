@@ -55,6 +55,12 @@ def documents() -> list[dict]:
 def build(store, cfg) -> dict[str, object]:
     """Everything the feed contains, as {file name: content}."""
     events = store.rows("SELECT * FROM lab.feed_events ORDER BY id DESC LIMIT %s", (EVENT_LIMIT,))
+    # Tickets written before the staff wrote English too get theirs from the table.
+    english = {row["ticket_ref"]: row for row in store.rows("SELECT * FROM lab.ticket_english")}
+    for event in events:
+        known = english.get(event["subject"] or "")
+        if event["kind"] == "ticket.created" and known and not event["public_data"].get("title_en"):
+            event["public_data"] = {**event["public_data"], "title_en": known["title_en"], "body_en": known["body_en"]}
     weekly = store.rows("SELECT * FROM lab.scorecard_weekly ORDER BY week DESC LIMIT 26")
     evals = store.rows("SELECT * FROM lab.scorecard_eval ORDER BY run_id DESC LIMIT 20")
     staff = store.rows("SELECT * FROM lab.feed_staff ORDER BY department, username")

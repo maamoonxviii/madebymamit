@@ -83,6 +83,9 @@ def turn_away_reason(text: str, settings: dict) -> str | None:
 ONE_AT_A_TIME = threading.Lock()
 
 
+TRANSLATION_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["english"],
+                      "properties": {"english": {"type": "string"}}}
+
 class Sandbox:
     def __init__(self, *, store, cfg, model, people: list[dict], now=None):
         self.store, self.cfg, self.model, self.people = store, cfg, model, people
@@ -156,6 +159,19 @@ class Sandbox:
             # The attempt still counts against the limits, whatever went wrong.
             record("error", used_model=True)
             raise
+        note = ticket.notes[-1] if ticket.notes else ""
+        if note and not swedish:
+            # The agent writes to staff in Swedish. A visitor reading the English
+            # page gets the note in English; this small call is counted in the cost.
+            try:
+                english, usage = self.model.ask_json(
+                    caller=policy.VISITOR_ACTOR, purpose="translate_note", model=self.cfg["models"]["it_agent"],
+                    system="Translate the Swedish helpdesk note into plain English. Translate only; add nothing.",
+                    user=note[:2000], schema=TRANSLATION_SCHEMA, max_tokens=1000)
+                note = str(english.get("english") or note)
+                outcome.cost_usd += float(usage["cost_usd"])
+            except Exception:
+                pass  # the Swedish note is still a true answer
         record(outcome.outcome, used_model=True, cost=outcome.cost_usd)
         self.store.event("visitor.ticket", "visitor", None,
                          public={"outcome": outcome.outcome, "category": outcome.category})
@@ -163,7 +179,7 @@ class Sandbox:
             "ok": True, "outcome": outcome.outcome, "category": outcome.category,
             "what_happened": EXPLAIN.get(outcome.outcome, EXPLAIN["owner"])[language],
             # The agent's own note in the ticket, in Swedish as it writes to staff.
-            "agent_note": ticket.notes[-1] if ticket.notes else "",
+            "agent_note": note,
             "cost_usd": round(outcome.cost_usd, 6),
             "sandbox": True,
         }
