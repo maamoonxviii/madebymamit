@@ -8,6 +8,7 @@ En rapport skrivs för varje verkligt, oplanerat fel i labbet. Filnamn:
 | Datum | Rapport |
 |---|---|
 | 2026-12-09 | [Odoo-administratörens lösenord byttes av ett säkerhetsprov](2026-12-09-odoo-adminlosenord.md) |
+| 2026-12-10 | [IT-agenten tappade kontakten med katalogen i tre timmar](2026-12-10-it-agenten-tappade-katalogen.md) |
 
 Fel som hittades av testerna innan driftstart är inte incidenter. De finns i
 ändringsloggen (`docs/andringslogg.md`) under "Fel som hittades innan driftstart".

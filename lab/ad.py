@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import secrets
 import ssl
+import time
 import string
 from datetime import datetime, timezone
 
@@ -63,12 +64,24 @@ class AdDirectory:
                   valid_names=[server_name, server_name.split(".")[0]])
         self.server = Server(self.host, port=636, use_ssl=True, tls=tls, connect_timeout=10)
         self._conn: Connection | None = None
+        self._used = 0.0
 
     # -- connection -------------------------------------------------------------
     def _c(self) -> Connection:
-        if self._conn is None or self._conn.closed or not self._conn.bound:
+        # A connection left idle is dropped by the server or the tunnel without
+        # this side noticing, and every later call then fails. So a connection
+        # that has rested for more than a few seconds is replaced, not trusted.
+        now = time.monotonic()
+        stale = now - self._used > 20
+        if self._conn is None or self._conn.closed or not self._conn.bound or stale:
+            if self._conn is not None:
+                try:
+                    self._conn.unbind()
+                except Exception:
+                    pass
             self._conn = Connection(self.server, user=self.user, password=self.password,
                                     auto_bind=True, raise_exceptions=True, receive_timeout=20)
+        self._used = now
         return self._conn
 
     def _find(self, username: str, attributes=None) -> dict | None:

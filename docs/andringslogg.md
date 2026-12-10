@@ -43,6 +43,10 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | Steg 2: kontorsvyn, resultatvyn och dokumentvyn som fönster på madebymam.com, samt enkla sidor på svenska och engelska | Granskad i webbläsare lokalt och i drift; webbplatsens egen innehållskontroll godkänd |
 | En nginx-regel på madebymam.com: `/api/lab/` går till labbets publika tjänst | `nginx -t`; säkerhetskopia av konfigurationen och av webbplatsen togs först |
 
+| 2026-12-10: katalogens anslutning förnyas; tjänster rapporterar liv först efter en lyckad runda (incident) | Tre liggande ärenden hanterades inom en minut efter driftsättning |
+| 2026-12-10: samma 50 ärenden körda på Sonnet för jämförelse | Sonnet 50 av 50 för 0,196 USD; Haiku 49 av 50 för 0,009 USD. Haiku behålls |
+| 2026-12-10: kontorsvyn omgjord till en rörlig teckenbild | Granskad i webbläsare mot riktiga händelser |
+
 ### Planerade tester i drift
 
 | Tid | Test | Resultat |

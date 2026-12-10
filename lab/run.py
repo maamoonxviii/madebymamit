@@ -70,14 +70,17 @@ def have_model_key() -> bool:
 def loop(name: str, store, work, needs_key: bool = False) -> None:
     told = False
     while True:
-        monitor.beat(store, name)
+        # "I am alive" is said only after a round that worked. A service whose
+        # every round fails is not alive, and monitoring must see that.
         if needs_key and not have_model_key():
+            monitor.beat(store, name)
             if not told:
                 log(f"{name}: no ANTHROPIC_API_KEY in .env yet, so nothing is done and nothing is spent")
                 told = True
         else:
             try:
                 work()
+                monitor.beat(store, name)
             except Exception as error:  # one bad round must not stop the service
                 log(f"{name}: round failed: {type(error).__name__}: {str(error)[:300]}")
         time.sleep(ROUND_SECONDS)
