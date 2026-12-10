@@ -8,7 +8,6 @@ fixed allowlist, and everything it does is logged and measured.
 This is a portfolio lab. It is not a client and not a real employer. No real
 people, companies or personal data are in it.
 
-
 ## How it is set up
 
 - **Hosting:** containers run on the VPS. The Windows Server VM runs on a second
