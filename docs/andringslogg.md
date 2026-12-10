@@ -54,7 +54,7 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | 2026-12-10: onboardingflödet använder ett eget smalt GLPI-konto i stället för administratörens | Kontot nekas ärenden, inställningar, profiler och att göra någon till administratör; flödesprovet 18 av 18 |
 | 2026-12-10: enkel inloggning provad i riktig webbläsare med tillfälligt konto | GLPI (SAML) och Odoo (OpenID Connect) |
 | 2026-12-10 19.48–22.02: filen med katalogens rotcertifikat saknades på servern efter en synkning som raderade filer som inte fanns i källan. Återställd från en identisk kopia; inga fel hann uppstå (kontoret var stängt). Filen finns nu även i källmappen | Katalogen svarar; 19 kopior med samma kontrollsumma jämförda |
-| 2026-12-10 22.04: en nyanställning (Alva Thulin, Kundtjänst) anmäld för hand, för att prova frågan med knapp i Telegram | Frågan skickad; väntar på IT-ansvarigs svar |
+| 2026-12-10 22.04: en nyanställning (Alva Thulin, Kundtjänst) anmäld för hand, för att prova frågan med knapp i Telegram | IT-ansvarig tryckte Starta 22.37: godkännandet och fem steg i granskningsloggen, konto i katalogen, användare i Odoo, dator och välkomstärende i GLPI, klart på 15 sekunder. Telegrams kvittens uteblev eftersom knapptrycket hann bli för gammalt; rättat samma kväll |
 
 ### Planerade tester i drift
 

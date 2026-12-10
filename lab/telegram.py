@@ -69,6 +69,14 @@ class Bot:
                    if kind == "approval" else None)
         self.say(text, buttons)
 
+    def _acknowledge(self, press: dict, answer: str) -> None:
+        """Stop the button's spinner. Telegram refuses this once the press is some seconds
+        old, which it is after a flow has run, and that must not swallow the real answer."""
+        try:
+            self._send("answerCallbackQuery", {"callback_query_id": press.get("id"), "text": answer[:190]})
+        except ConnectionError:
+            pass
+
     # -- what the owner sends back ---------------------------------------------
     def handle_update(self, update: dict, *, store, cfg, directory, tickets) -> str:
         """Act on one update from Telegram. Returns what was done, for the log and the tests."""
@@ -87,7 +95,7 @@ class Bot:
                 worked, message = self._start_flow(store, kind, number, "owner")
                 answer = ("Done / Klart: " if worked else "Did not work / Gick inte: ") + message
                 if self.configured:
-                    self._send("answerCallbackQuery", {"callback_query_id": press.get("id"), "text": answer[:190]})
+                    self._acknowledge(press, answer)
                     self.say(answer)
                 return answer
             if action not in ("ok", "no") or not number.isdigit():
@@ -102,7 +110,7 @@ class Bot:
             except approvals.NotPending as problem:
                 answer = f"Nothing was done / Inget gjordes: {problem}"
             if self.configured:
-                self._send("answerCallbackQuery", {"callback_query_id": press.get("id"), "text": answer[:190]})
+                self._acknowledge(press, answer)
                 self.say(f"Action / Åtgärd {number}: {answer}")
             return answer
 
