@@ -117,7 +117,9 @@ class Office:
                 ref = self._file(plan["requester"], self.scenarios[plan["scenario"]], now, plan["fault_id"])
                 filed += [ref] if ref else []
             self._turnover(now, filed)
-            if self.rng.random() < self.per_day / self._open_minutes():
+            today = now.astimezone(self.zone).date().isoformat()
+            per_day = self.cfg["schedule"].get("busy_days", {}).get(today, self.per_day)
+            if self.rng.random() < per_day / self._open_minutes():
                 person = self._pick_person()
                 scenario = self._pick_scenario()
                 if person:

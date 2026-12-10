@@ -32,11 +32,11 @@ Tre ärenden (#66, #67, #68) blev liggande i tre timmar. Övervakningen larmade 
 Testerna körde alltid direkt efter start, då anslutningen var färsk. Felet
 kunde bara synas i en lång körning, vilket är skälet till att steg 1 kräver
 72 timmar obevakad drift. Körningens klocka startades om, och efter kvällens ändringar
-räknas den från 2026-12-10 22.45.
+räknas den från 2026-12-10 23.30.
 
 ## Summary in English
 
 The IT agent handled no tickets for three hours because its idle connection to
 the directory had dropped and was never reopened, and monitoring missed it
 because the service reported itself alive before each failing round. Both are
-fixed. The 72-hour unattended run is counted from 22:45 on 2026-12-10, after the last change that day.
+fixed. The 72-hour unattended run is counted from 23:30 on 2026-12-10, after the last change that day.

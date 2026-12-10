@@ -24,7 +24,7 @@ people, companies or personal data are in it.
 All five stages are built. Two things are still running or waiting:
 
 - **The long run:** stage 1 is complete when the company has run unattended for
-  72 hours with at least 30 tickets. That run is counted from 2026-12-10 22:45.
+  72 hours with at least 30 tickets. That run is counted from 2026-12-10 23:30.
 - **The saboteur** (stage 4) switches itself on from 2026-12-14, after that run.
 
 `docs/acceptance/stage1.md` and `docs/acceptance/stages2-5.md` list every part, its test, and

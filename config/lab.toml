@@ -23,6 +23,9 @@ daily_cap_usd = 0.50
 # Outside those hours nobody files tickets; only real night jobs run
 # (backup, monitoring, the weekly test). Nothing is simulated or sped up.
 tickets_per_working_day = 10
+# Days with more or less work than usual, by date (Swedish time). The tickets
+# are still written and handled one at a time, in real time, in office hours.
+busy_days = { "2026-12-11" = 30 }
 
 [visitor_tickets]
 # Stage 3. A website visitor plays a new employee and files one ticket, which
