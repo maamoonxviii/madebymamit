@@ -7,8 +7,11 @@ scorecard and, later, in the public view.
 from __future__ import annotations
 
 import json
+import glob
 import os
 import re
+import ssl
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -68,10 +71,60 @@ def run_checks(store, cfg, probe=http_ok) -> dict[str, str]:
                                     else "senaste återläsningstestet misslyckades" if not restore["passed"]
                                     else "" if restore["days"] < 35
                                     else f"senaste återläsningstestet är {restore['days']:.0f} dagar gammalt")
-    disk = os.statvfs("/")
-    free = disk.f_bavail / disk.f_blocks
-    problems["diskutrymme"] = "" if free > 0.10 else f"bara {free:.0%} ledigt diskutrymme"
+    # Copies kept away from the machines they protect (see tools/home_jobs.sh).
+    hours = {row["kind"]: row["hours"] for row in store.rows(
+        "SELECT kind, extract(epoch FROM now() - max(made_at)) / 3600 AS hours FROM lab.offsite_copies GROUP BY kind")}
+    problems["extern backupkopia"] = aged(hours.get("lab-backup"), 30, "kopian av backupen utanför servern")
+    problems["backup av domänkontrollanten"] = (
+        aged(hours.get("dc-directory"), 30, "exporten av katalogen")
+        or aged(hours.get("dc-image"), 8 * 24 + 6, "avbilden av domänkontrollanten"))
+    problems["diskutrymme"] = disk_problem(["/", SCRATCH])
+    problems["certifikat"] = certificate_problem(
+        [os.environ.get("AD_CA_FILE", "")] + sorted(glob.glob(f"{SCRATCH}/certs/*.pem")))
     return problems
+
+
+# A small working volume of the monitor's own. It is watched like the main disk,
+# and it is where the saboteur plants a full disk or an expired certificate, so
+# that those drills never touch the server's real disk or a real certificate.
+SCRATCH = "/lab-scratch"
+
+
+def aged(hours, limit: float, what: str) -> str:
+    if hours is None:
+        return f"{what} har aldrig gjorts"
+    return "" if hours < limit else f"{what} är {hours:.0f} timmar gammal"
+
+
+def disk_problem(paths: list[str]) -> str:
+    for path in paths:
+        try:
+            disk = os.statvfs(path)
+        except OSError:
+            continue
+        free = disk.f_bavail / disk.f_blocks if disk.f_blocks else 1
+        if free <= 0.10:
+            where = "arbetsvolymen" if path == SCRATCH else "serverdisken"
+            return f"bara {free:.0%} ledigt diskutrymme på {where}"
+    return ""
+
+
+def certificate_problem(files: list[str], now: float | None = None) -> str:
+    """Certificates the lab depends on: gone past their last day, or close to it."""
+    now = now or time.time()
+    for path in files:
+        if not path or not os.path.exists(path):
+            continue
+        try:
+            ends = ssl.cert_time_to_seconds(ssl._ssl._test_decode_cert(path)["notAfter"])
+        except Exception:
+            return f"certifikatet {os.path.basename(path)} går inte att läsa"
+        days = (ends - now) / 86400
+        if days < 0:
+            return f"certifikatet {os.path.basename(path)} har gått ut"
+        if days < 21:
+            return f"certifikatet {os.path.basename(path)} går ut om {days:.0f} dagar"
+    return ""
 
 
 # The checks and their problems are named in Swedish, which is what the public
@@ -92,7 +145,20 @@ _ENGLISH = [
     (r"^senaste återläsningstestet misslyckades$", "the latest restore test failed"),
     (r"^senaste återläsningstestet är (\d+) dagar gammalt$", r"the latest restore test is \1 days old"),
     (r"^återläsningstest$", "the restore test"),
-    (r"^bara (\S+) ledigt diskutrymme$", r"only \1 free disk space"),
+    (r"^bara (\S+) ledigt diskutrymme på arbetsvolymen$", r"only \1 free disk space on the working volume"),
+    (r"^bara (\S+) ledigt diskutrymme på serverdisken$", r"only \1 free disk space on the server disk"),
+    (r"^certifikatet (\S+) har gått ut$", r"the certificate \1 has expired"),
+    (r"^certifikatet (\S+) går ut om (\d+) dagar$", r"the certificate \1 expires in \2 days"),
+    (r"^certifikatet (\S+) går inte att läsa$", r"the certificate \1 cannot be read"),
+    (r"^certifikat$", "the certificates"),
+    (r"^kopian av backupen utanför servern har aldrig gjorts$", "no copy of the backup has been made off the server"),
+    (r"^kopian av backupen utanför servern är (\d+) timmar gammal$", r"the copy of the backup off the server is \1 hours old"),
+    (r"^exporten av katalogen har aldrig gjorts$", "the directory has never been exported"),
+    (r"^exporten av katalogen är (\d+) timmar gammal$", r"the export of the directory is \1 hours old"),
+    (r"^avbilden av domänkontrollanten har aldrig gjorts$", "no image of the domain controller has been made"),
+    (r"^avbilden av domänkontrollanten är (\d+) timmar gammal$", r"the image of the domain controller is \1 hours old"),
+    (r"^extern backupkopia$", "the copy of the backup off the server"),
+    (r"^backup av domänkontrollanten$", "the backup of the domain controller"),
     (r"^diskutrymme$", "disk space"),
 ]
 

@@ -129,15 +129,11 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 
 | Nr | Åtgärd | Risk |
 |---|---|---|
-| 1 | Skapa ägarkontot i n8n | 6 |
-| 2 | Ordna en kopia av säkerhetskopian på annan plats | 3 |
-| 3 | Säkerhetskopiera domänkontrollanten, eller acceptera ombyggnad med skript | 4 |
-| 7 | Eget, smalare konto i GLPI för onboardingflödet | 4 |
-| 4 | Prova enkel inloggning i en riktig webbläsare med ett riktigt personalkonto | – |
+| 2 | Förvara arkivets lösenord på ett andra ställe (kopian utanför servern finns sedan 2026-12-10) | 3 |
+| 3 | Prova återläsning av domänkontrollantens avbild (avbild och export finns sedan 2026-12-10) | 4 |
 | 6 | Gå igenom koden i tillägget samlSSO eller följ dess säkerhetsmeddelanden | 6 |
 | 5 | Slå på granskning av namnbyten på användarkonton | 2 |
 | 8 | Nämna besöksärenden i webbplatsens integritetstext; bedöma överföringen till USA | 3 |
-| 9 | Bygga sabotörens tre återstående fel: full disk, utgånget certifikat, felaktig uppdatering | – |
 
 ## Summary in English
 
@@ -145,8 +141,8 @@ Information is classified for confidentiality, integrity and availability on a
 1–3 scale, and risks are scored as likelihood times consequence, per system.
 The highest risks before treatment were default logins in GLPI and Odoo, ticket
 text steering the AI agent, and the agent taking a wrong action; each is
-treated and tested. Four actions remain open: claim the n8n owner account,
-arrange an off-site backup copy, give the Odoo integration its own account, and
-install Active Directory so the stand-in directory can be retired. No real
+treated and tested. The open actions are listed in the table above: the largest
+are keeping the backup password in a second place and rehearsing a restore
+of the domain controller. No real
 personal data exists in the lab; the things genuinely worth protecting are the
 secrets file, the shared VPS and the home network behind the virtual machine.

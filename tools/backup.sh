@@ -6,8 +6,8 @@
 # configuration, and a manifest with row counts and the newest audit-log hash.
 # The manifest is what the restore test compares against.
 #
-# Where: an encrypted restic repository on this server. Known gap: it is on the
-# same disk as the lab. A second copy somewhere else is still to be arranged.
+# Where: an encrypted restic repository on this server. Every night it is also
+# copied to a machine somewhere else: see tools/home_jobs.sh.
 set -eu
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a

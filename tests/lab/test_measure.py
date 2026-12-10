@@ -1,5 +1,6 @@
 """Acceptance tests for measurement (step 8) and monitoring (step 9)."""
 import re
+import unittest
 
 from lab import evalset, monitor, report, staff
 from lab.llm import ScriptedModel
@@ -329,3 +330,22 @@ class Monitoring(LabTest):
         problems = {"x-check": "x är nere"}
         self.store.run("UPDATE lab.settings SET value = '{}' WHERE key = 'monitor_state'")
         self.assertEqual(monitor.report_changes(self.store, problems, broken), ["ALERT: x är nere\nLARM: x är nere"])
+
+
+class DisksAndCertificates(unittest.TestCase):
+    def test_an_expired_certificate_is_named_and_a_fresh_one_is_fine(self):
+        from pathlib import Path
+        drill = str(Path(__file__).resolve().parents[2] / "config" / "expired-drill.crt")
+        self.assertEqual(monitor.certificate_problem([drill]), "certifikatet expired-drill.crt har gått ut")
+        self.assertEqual(monitor.english("certifikatet expired-drill.crt har gått ut"),
+                         "the certificate expired-drill.crt has expired")
+        # One day before it ran out, it was only close to its last day.
+        self.assertEqual(monitor.certificate_problem([drill], now=1580428800.0),
+                         "certifikatet expired-drill.crt går ut om 1 dagar")
+        self.assertEqual(monitor.certificate_problem(["", "/no/such/file.pem"]), "")
+
+    def test_a_missing_or_old_copy_is_a_problem(self):
+        self.assertEqual(monitor.aged(None, 30, "kopian"), "kopian har aldrig gjorts")
+        self.assertEqual(monitor.aged(3, 30, "kopian"), "")
+        self.assertEqual(monitor.aged(31.2, 30, "kopian"), "kopian är 31 timmar gammal")
+        self.assertEqual(monitor.disk_problem(["/no/such/place"]), "")

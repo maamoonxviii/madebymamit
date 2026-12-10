@@ -210,7 +210,7 @@ def saml_login(config_id, username, password):
 
 def check():
     config_id = setup()
-    from sso_check import CREATE, REMOVE, SHUT_OUT
+    from sso_check import CREATE, REMOVE, SHUT_OUT, hold_for_browser
     import os
     user = "itest." + "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
     password = "Aa1!" + secrets.token_urlsafe(18)
@@ -244,6 +244,7 @@ def check():
         ok("a wrong password is refused", not inside, what)
         inside, what = saml_login(config_id, user, password)
         ok("the domain account logs in to GLPI through Keycloak with SAML", inside, what)
+        hold_for_browser(user, password)
         inside, what = saml_login(config_id, "glpi", ENV["GLPI_ADMIN_PASSWORD"])
         ok("the GLPI administrator cannot be reached through the company login", not inside, what)
 

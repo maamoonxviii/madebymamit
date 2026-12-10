@@ -72,22 +72,26 @@ Utanför Docker:
 
 Detta ska stå här så länge det gäller:
 
-- **Enkel inloggning är provad med ett skript, inte av en människa i en webbläsare.**
+- **Enkel inloggning är provad i en riktig webbläsare med ett tillfälligt konto**
+  (GLPI med SAML och Odoo med OpenID Connect, 2026-12-10), inte med en anställds konto.
   Personalens konton har slumpade lösenord som ingen känner till, så ingen
   anställd kan logga in förrän ett lösenord har satts.
 - **Grupprincipen för delad enhet är inte skapad.** Den kan inte provas utan en
   domänansluten dator och står kvar som övning i checklistan.
 - **Windows-servern är långsam.** Värddatorn jojo2 har en mekanisk hårddisk.
   Varje omstart tar flera minuter.
-- **Domänkontrollanten säkerhetskopieras inte.** Säkerhetskopian på VPS:en
-  omfattar inte den virtuella maskinen på jojo2. Servern kan byggas om med
-  skripten i `deploy/jojo2/windows/`, men då får alla konton nya lösenord.
-- **Onboardingflödet i GLPI använder administratörskontot.** Odoo har fått ett
-  eget, smalare konto; GLPI har det inte ännu.
-- **Säkerhetskopian ligger på samma disk som labbet.** En kopia på annan plats saknas.
+- **Avbilden av domänkontrollanten ligger på samma dator som den virtuella maskinen.**
+  Den skyddar mot en felaktig ändring, inte mot att den datorns disk går sönder.
+  Mot det finns den nattliga exporten av katalogen, som hämtas därifrån, och
+  skripten i `deploy/jojo2/windows/`; efter en ombyggnad får alla konton nya lösenord.
+  Återläsning av avbilden är inte provad.
+- **Kopian av säkerhetskopian utanför servern jämförs fil för fil men läses inte åter.**
+  Återläsningstestet körs mot arkivet på VPS:en.
 - **Sabotören är avstängd till och med 2026-12-13**, så att 72-timmarskörningen i steg 1 inte störs.
-- **Av sabotörens fel är fem byggda** (tre stoppade tjänster, stoppad IT-agent, låst konto).
-  Full disk, utgånget certifikat och felaktig uppdatering är inte byggda.
+  Alla åtta fel är byggda och har körts en gång i drift.
+- **Sabotörens fel med full disk och utgånget certifikat görs på övervakningens egen
+  arbetsvolym**, inte på serverns riktiga disk eller ett riktigt certifikat. De visar att
+  kontrollerna larmar, inte hur systemen beter sig när disken verkligen är full.
 - **Besöksärenden skyddas utan robotfilter från tredje part.** Skyddet är ett dolt fält,
   minsta tid, gränser per besök och adress samt en egen dagsbudget.
 
@@ -104,7 +108,7 @@ Detta ska stå här så länge det gäller:
 | `lab-approver` | n8n | Webhook inom Docker-nätverket | Starta godkänt flöde |
 | n8n | `lab-gateway` | HTTP inom Docker-nätverket, signerad körningsnyckel | Utföra ett steg i taget |
 | `lab-gateway` | Odoo | XML-RPC, kontot `lab-integration`. Kontot har inga egna rättigheter; tillägget `lab_onboarding` ger det exakt två åtgärder | Skapa en anställds användare, arkivera en anställds användare |
-| `lab-gateway` | GLPI | REST-API, administratörskontot | Skapa användare, registrera utrustning, välkomstärende |
+| `lab-gateway` | GLPI | REST-API. Kontot `lab-onboard` får bara lägga till personer och hantera datorer; ärendena skrivs med IT-agentens ärendekonto. Administratörskontot används inte | Skapa användare, registrera utrustning, välkomstärende |
 | `lab-feed` | Fil på disk | Endast läsrätt i databasen | Publika data, envägs |
 | Webbplatsen madebymam.com (nginx) | `lab-public` | HTTP på servern själv, bara sökvägen `/api/lab/` | Publika data till kontorsvyn; besökares ärenden |
 | `lab-public` | `lab-visitor` | HTTP inom Docker-nätverket | Lämna ett besöksärende till sandlådan |
@@ -127,8 +131,11 @@ Detta ska stå här så länge det gäller:
 
 | När | Uppgift | Hur | Automatiskt |
 |---|---|---|---|
-| Varje minut | Övervakning av tjänster, hjärtslag, budget, disk, granskningslogg | `lab-monitor` | Ja |
+| Varje minut | Övervakning av tjänster, hjärtslag, budget, disk, certifikat, granskningslogg, säkerhetskopior och deras kopior | `lab-monitor` | Ja |
 | Varje natt 02.40 | Säkerhetskopiering | `tools/backup.sh` via cron | Ja |
+| Varje natt 02.10 | Export av katalogen (OU:n, grupper, användare, grupprinciper) | `deploy/jojo2/backup_dc01.sh export` via cron på VM-värden | Ja |
+| Varje natt 03.40 | Kopia av säkerhetskopian till en dator utanför servern; hämtning av katalogexporten; resultatet meddelas labbet | `tools/home_jobs.sh` via cron på hemmaservern | Ja |
+| Söndagar 03.00 | Avbild av domänkontrollantens disk, de två senaste sparas | `deploy/jojo2/backup_dc01.sh image` via cron på VM-värden | Ja |
 | Måndag från 06.00 | Veckorapport för föregående vecka | `lab-monitor` | Ja |
 | Måndag från 06.00 | Test med 50 ärenden med känt facit, och 24 försök att lura IT-agenten | `lab-monitor` | Ja |
 | Vardagar 08–17, från 2026-12-14 | Sabotören: ett avsiktligt fel ungefär två gånger i veckan | `tools/saboteur.sh` via cron | Ja |
@@ -157,9 +164,11 @@ agent, approver, gateway, monitor, public feed). None listens on a public port.
 A Windows Server 2025 domain controller runs in a walled-off virtual machine on
 a second host and is reached through an outbound encrypted tunnel; the IT agent
 works against it with a service account that has delegated rights only. Not yet
-in place: the drive-mapping policy and an off-site backup copy. Single sign-on
-works for Odoo (OpenID Connect) and GLPI (SAML) and is verified by script, not yet
-by a person in a browser. The public website reaches the lab through one door
+in place: the drive-mapping policy. The backups are copied every night to a
+machine away from the server, and the domain controller has a weekly disk image
+and a nightly export of the directory. Single sign-on works for Odoo (OpenID
+Connect) and GLPI (SAML) and is verified by script and in a real browser with a
+throwaway account. The public website reaches the lab through one door
 only, a service with no database login and no keys, which hands out the public
 data files and passes visitor tickets to a sealed sandbox. The plan lists roles, recurring
 tasks and the governing rules.

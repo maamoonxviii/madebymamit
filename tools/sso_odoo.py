@@ -166,7 +166,7 @@ def check():
         except urllib.error.HTTPError as error:
             return error.code, error.headers.get("Location", ""), error.headers.get_all("Set-Cookie") or []
 
-    from sso_check import CREATE, REMOVE  # the same throwaway-account steps
+    from sso_check import CREATE, REMOVE, hold_for_browser  # the same throwaway-account steps
     odoo_user = None
     try:
         ok("a throwaway domain account exists", in_lab(CREATE) == "created")
@@ -197,6 +197,7 @@ def check():
             info = json.load(reply).get("result", {})
         ok("the Odoo session belongs to that person", info.get("uid") == odoo_user and info.get("username") == user,
            str({k: info.get(k) for k in ("uid", "username")}))
+        hold_for_browser(user, password)
 
         status, location, _ = signin("not-a-real-token")
         ok("Odoo refuses a made-up token", "oauth_error" in location or status >= 400, f"HTTP {status} -> {location}")

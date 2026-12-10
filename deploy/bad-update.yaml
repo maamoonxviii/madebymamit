@@ -1,0 +1,6 @@
+# Used only by the saboteur's "bad_update" fault: the staff service is started
+# with a command it does not have, the way a faulty release would be. The
+# repair is a rollback: starting the service again without this file.
+services:
+  lab-staff:
+    command: ["staff-next-release"]

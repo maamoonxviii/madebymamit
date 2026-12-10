@@ -258,6 +258,10 @@ services:
   lab-monitor:
     <<: *lab
     command: ["monitor"]
+    # A small working volume of its own, watched like the main disk. The
+    # saboteur's full-disk and expired-certificate drills happen here.
+    tmpfs:
+      - /lab-scratch:size=8m,mode=1777
     healthcheck:
       test: ["CMD", "python", "-m", "lab.run", "alive", "monitor"]
       interval: 60s
@@ -272,8 +276,12 @@ services:
     command: ["gateway"]
     environment:
       <<: *lab-env
-      GLPI_ADMIN_USER: glpi
-      GLPI_ADMIN_PASSWORD: ${GLPI_ADMIN_PASSWORD:?set in .env}
+      # GLPI is reached with an account that may add people and handle computers, and nothing else.
+      GLPI_ONBOARD_USER: lab-onboard
+      GLPI_ONBOARD_PASSWORD: ${GLPI_ONBOARD_PASSWORD:?set in .env}
+      # The welcome and departure tickets are written with the IT agent's ticket account.
+      GLPI_USER: lab-agent
+      GLPI_PASSWORD: ${GLPI_AGENT_PASSWORD:?set in .env}
       # Odoo is reached with a login that may manage users and nothing else.
       ODOO_USER: lab-integration
       ODOO_PASSWORD: ${ODOO_INTEGRATION_PASSWORD:?set in .env}

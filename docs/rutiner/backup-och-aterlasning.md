@@ -19,7 +19,26 @@ Filen `.env` med hemligheter ingår **inte**. Den ska finnas i ägarens lösenor
 - Sparas: 7 dagliga, 4 veckovisa och 6 månatliga kopior.
 - Logg: `/var/log/company-lab-backup.log`.
 
-**Känd brist:** arkivet ligger på samma disk som labbet. En kopia på annan plats saknas.
+## Kopia utanför servern
+
+- Varje natt 03.40 hämtar `tools/home_jobs.sh` hela det krypterade arkivet till en
+  dator i hemmet. Den datorn ansluter utåt till VPS:en; ingenting ansluter in till den.
+- Ingenting raderas ur kopian. Om arkivet på VPS:en skadas eller töms finns det gamla kvar.
+- Kopian jämförs med originalet med kontrollsummor, och resultatet skrivs i `lab.offsite_copies`.
+- Arkivets lösenord finns bara i `.env` på VPS:en. Kopian går inte att läsa utan det,
+  så **lösenordet måste också förvaras på ett andra ställe**, annars är kopian värdelös
+  den dag VPS:en är borta.
+- Övervakningen larmar om kopian är äldre än 30 timmar.
+
+## Domänkontrollanten
+
+- **Varje natt 02.10:** katalogens innehåll (OU:n, grupper, användare, medlemskap) som
+  text och alla grupprinciper, `deploy/jojo2/backup_dc01.sh export`. Inga lösenord ingår.
+  Filen hämtas av samma nattliga jobb som ovan.
+- **Söndagar 03.00:** en avbild av hela den virtuella maskinens disk medan den kör,
+  `deploy/jojo2/backup_dc01.sh image`. De två senaste sparas på VM-värden.
+- Övervakningen larmar om exporten är äldre än 30 timmar eller avbilden äldre än åtta dygn.
+- **Känd brist:** avbilden ligger på samma dator som maskinen, och återläsning av den är inte provad.
 
 ## Återläsningstest
 
@@ -66,6 +85,9 @@ visar att kopian går att läsa och är hel, inte att en full återställning ha
 A nightly encrypted restic backup covers all databases, uploaded files,
 configuration and a manifest of row counts plus the newest audit-log hash. A
 monthly test restores the newest backup into scratch databases and compares it
-with the manifest; only these jobs can write the result tables. Known gaps:
-the repository is on the same disk as the lab, and a full restore over the
-real databases has not been rehearsed.
+with the manifest; only these jobs can write the result tables. Every night the
+encrypted repository is copied to a machine away from the server and compared
+by checksum, and the domain controller gets a nightly export of the directory
+and a weekly disk image. Known gaps: a full restore over the real databases
+has not been rehearsed, the domain controller image has not been restored, and
+the repository password must be kept in a second place for the copy to be of use.

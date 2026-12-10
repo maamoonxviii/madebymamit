@@ -1,0 +1,7 @@
+# Backups of the domain controller VM. Installed as /etc/cron.d/companylab-dc-backup on the VM host.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Every night: the directory's content as text and its group policies.
+10 2 * * * root /usr/local/sbin/companylab-backup-dc01 export >> /var/log/companylab-dc-backup.log 2>&1
+# Every Sunday: a full image of the VM's disk.
+0 3 * * 0 root /usr/local/sbin/companylab-backup-dc01 image >> /var/log/companylab-dc-backup.log 2>&1

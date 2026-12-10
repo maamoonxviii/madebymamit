@@ -101,7 +101,7 @@ class _Closing:
 
 
 class _SavingGlpi:
-    """The GLPI admin login, which also keeps the saved user list up to date for the other services."""
+    """The onboarding flow's GLPI login, which also keeps the saved user list up to date for the other services."""
 
     def __init__(self, glpi, store):
         self._glpi, self._store = glpi, store
@@ -213,7 +213,8 @@ def main(argv: list[str]) -> int:
         def flows_for_request():
             request_store = connect_from_env()
             return _Closing(Flows(store=request_store, cfg=cfg, directory=directory_for(request_store),
-                                  odoo=odoo, glpi=_SavingGlpi(glpi_as("GLPI_ADMIN"), request_store)),
+                                  odoo=odoo, glpi=_SavingGlpi(glpi_as("GLPI_ONBOARD"), request_store),
+                                  tickets=glpi_as("GLPI", request_store)),
                             request_store, lock)
 
         log("gateway: listening on 8080 inside the lab network")

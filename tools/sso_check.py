@@ -23,6 +23,28 @@ CLIENT = "lab-selftest"
 failed = 0
 
 
+def hold_for_browser(user: str, password: str) -> None:
+    """Pause so that somebody can log in with a real browser as the throwaway account.
+
+    Only when SSO_HOLD_FILE is set. The account's name and password are written
+    to that file (readable by its owner only) and the check waits until the file
+    is deleted, at most fifteen minutes. Then it goes on and removes the account.
+    """
+    import time
+    path = os.environ.get("SSO_HOLD_FILE")
+    if not path:
+        return
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as file:
+        file.write(f"{user}\n{password}\n")
+    waited = 0
+    while os.path.exists(path) and waited < 900:
+        time.sleep(3)
+        waited += 3
+    if os.path.exists(path):
+        os.remove(path)
+
+
 def check(label, condition, detail=""):
     global failed
     print(("PASS  " if condition else "FAIL  ") + label + (f"  ({detail})" if detail and not condition else ""))

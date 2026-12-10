@@ -100,8 +100,11 @@ def start(store, kind: str, username: str, approved_by: str = "owner", key: byte
 
 
 class Flows:
-    def __init__(self, *, store, cfg, directory, odoo, glpi, key: bytes | None = None):
+    def __init__(self, *, store, cfg, directory, odoo, glpi, tickets=None, key: bytes | None = None):
         self.store, self.cfg, self.directory, self.odoo, self.glpi = store, cfg, directory, odoo, glpi
+        # People and computers are handled with one GLPI login, tickets with
+        # another, so that neither needs the rights of an administrator.
+        self.tickets = tickets or glpi
         self.key = key or approval_key()
 
     def step(self, run_id: int, token: str, name: str) -> dict:
@@ -175,8 +178,8 @@ class Flows:
         text = WELCOME.format(name=person["full_name"], username=person["username"],
                               groups=", ".join(run["steps"]["account"]["groups"]),
                               asset=run["steps"]["asset"]["asset"])
-        ref = self.glpi.create(person["username"], f"Välkommen, {person['full_name']}", text)
-        self.glpi.solve(ref, "Onboarding genomförd. Ärendet stängs.")
+        ref = self.tickets.create(person["username"], f"Välkommen, {person['full_name']}", text)
+        self.tickets.solve(ref, "Onboarding genomförd. Ärendet stängs.")
         return {"ticket": ref}
 
     def _onboarding_finish(self, person, run) -> dict:
@@ -209,8 +212,8 @@ class Flows:
                               odoo="ja" if steps["odoo"]["archived"] else "fanns ingen aktiv användare",
                               asset=", ".join(steps["asset"]["returned"]) or "ingen utrustning registrerad")
         requester = person["manager"] or person["username"]
-        ref = self.glpi.create(requester, f"Avslut: {person['full_name']}", text)
-        self.glpi.solve(ref, "Offboarding genomförd enligt checklistan. Ärendet stängs.")
+        ref = self.tickets.create(requester, f"Avslut: {person['full_name']}", text)
+        self.tickets.solve(ref, "Offboarding genomförd enligt checklistan. Ärendet stängs.")
         return {"ticket": ref}
 
     def _offboarding_finish(self, person, run) -> dict:
