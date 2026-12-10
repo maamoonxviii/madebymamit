@@ -63,7 +63,7 @@ Utanför Docker:
 | System | Plats | Status |
 |---|---|---|
 | Virtualiseringsvärd (KVM/libvirt) med avskärmat nätverk | jojo2 | I drift, avskärmningen testad |
-| Windows Server 2025 med Active Directory (`corp.madebymam.com`) | virtuell maskin på jojo2 | I drift sedan 2026-12-09. Installerad och konfigurerad med skript (`deploy/jojo2/windows/`), på ägarens begäran, inte för hand. Checklistan `docs/checklists/windows-server-ad.md` beskriver samma steg med förklaringar |
+| Windows Server 2025 med Active Directory (`corp.madebymam.com`) | virtuell maskin på jojo2 | I drift sedan 2026-12-09. Installerad och konfigurerad med skript (`deploy/jojo2/windows/`) i stället för för hand, så att bygget kan upprepas. Checklistan `docs/checklists/windows-server-ad.md` beskriver samma steg med förklaringar |
 | Certifikatutfärdare (AD CS) på DC01 för krypterad LDAP | DC01 | I drift |
 | Krypterad tunnel (WireGuard) mellan DC01 och VPS:en | DC01 och VPS, UDP-port 51820 på VPS:en | I drift. DC01 når ingenting på VPS:en; VPS:ens containrar når DC01 på LDAP |
 | Säkerhetskopiering (restic) | VPS, `/opt/backups/company-lab-restic` | I drift, återläsning testad |

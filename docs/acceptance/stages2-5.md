@@ -1,6 +1,6 @@
 # Stages 2 to 5: acceptance tests
 
-Built on 2026-12-09 at the owner's request, after stage 1's parts had passed.
+Built on 2026-12-09, after stage 1's parts had passed.
 As for stage 1, status is updated only when the test has actually been run.
 
 | Stage | Part | Test | Status |
