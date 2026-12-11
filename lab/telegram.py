@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,12 +37,19 @@ class Bot:
         request = urllib.request.Request(
             f"https://api.telegram.org/bot{self.token}/{method}",
             data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as reply:
-                return json.load(reply)
-        except (urllib.error.URLError, OSError) as error:
-            # Never let the token (it is part of the URL) reach a log line.
-            raise ConnectionError(f"Telegram {method} failed: {getattr(error, 'reason', type(error).__name__)}") from None
+        # The line to Telegram is sometimes reset halfway. A message is tried up to three
+        # times; a refusal from Telegram itself (an HTTP error) is not tried again.
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(request, timeout=timeout) as reply:
+                    return json.load(reply)
+            except urllib.error.HTTPError as error:
+                raise ConnectionError(f"Telegram {method} failed: {error.reason}") from None
+            except (urllib.error.URLError, OSError) as error:
+                if attempt == 2 or method == "getUpdates":
+                    # Never let the token (it is part of the URL) reach a log line.
+                    raise ConnectionError(f"Telegram {method} failed: {getattr(error, 'reason', type(error).__name__)}") from None
+                time.sleep(2 * (attempt + 1))
 
     def say(self, text: str, buttons: list[tuple[str, str]] | None = None) -> None:
         if not self.configured:

@@ -60,7 +60,9 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 
 | 2026-12-11 09.26–11.25: domänkontrollanten svarade inte. VM-värden jojo2 var under arbete utanför labbet (Docker slutade svara 09.18, värden startades om 11.16). Övervakningen larmade 09.29; IT-agenten tog de 14 väntande ärendena själv när servern var tillbaka. Inga uppgifter gick förlorade | Larm och kvittering i händelseloggen; alla ärenden hanterade |
 | 2026-12-11: ärenden som IT-agenten lämnar till IT-ansvarig får knapparna Klart och Avslå i Telegram; kommandot /pending skickar allt som väntar på nytt med knappar | `tests/lab/test_agent.py`: bara ägaren kan stänga, ett ärende stängs en gång, nekande stänger med ett nej |
-| 2026-12-11: sabotörens schema flyttat till 2026-12-15 så att 72-timmarskörningen, som räknas från 15.03, inte störs | – |
+| 2026-12-11: sabotörens schema flyttat till 2026-12-15 så att 72-timmarskörningen, som räknas från 15.05, inte störs | – |
+
+| 2026-12-11: meddelanden till Telegram försöks upp till tre gånger när förbindelsen bryts | Utlöst av att listan med väntande ärenden avbröts av ett tillfälligt avbrott |
 
 ### Planerade tester i drift
 
