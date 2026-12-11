@@ -207,6 +207,68 @@ class RiskyActionsWaitForTheOwner(AgentTest):
         self.assertEqual(sent[0][0], "answerCallbackQuery")
 
 
+class HandedOverTickets(AgentTest):
+    """A ticket the agent gave to the owner can be closed from Telegram, by the owner only."""
+
+    def escalated(self):
+        person = self.person()
+        ticket = self.file(person, "Skrivaren skriver inte ut", "Skrivaren på plan 1 är död.")
+        self.store.run(
+            """INSERT INTO lab.tickets (ticket_ref, requester, scenario, title, body, created_at,
+                                        truth_category, truth_outcome)
+               VALUES (%s, %s, 'printer_down', %s, %s, now(), 'skrivare', 'owner')""",
+            # The live queue leaves out the test people, so the row names an ordinary one.
+            (ticket.ref, "staff." + person.split(".", 1)[1], ticket.title, ticket.body))
+        self.agent(says("escalate", category="skrivare")).handle(ticket)
+        return person, ticket
+
+    def bot(self):
+        self.sent = []
+        return Bot(token="t", owner_chat_id="111",
+                   send=lambda method, payload, **_: self.sent.append((method, payload)) or {})
+
+    def press(self, bot, data, sender=111):
+        update = {"callback_query": {"id": "q", "from": {"id": sender}, "data": data}}
+        return bot.handle_update(update, store=self.store, cfg=self.cfg, directory=self.directory, tickets=self.tickets)
+
+    def test_the_message_about_it_has_buttons(self):
+        person, ticket = self.escalated()
+        bot = self.bot()
+        bot.notify_owner(kind="escalation", ticket=ticket, audit_id=1, summary="S", proposed="P")
+        keyboard = self.sent[0][1]["reply_markup"]["inline_keyboard"][0]
+        self.assertEqual([b["callback_data"] for b in keyboard], [f"close:{ticket.ref}", f"decline:{ticket.ref}"])
+
+    def test_the_owner_closes_it_once_and_nobody_else_can(self):
+        person, ticket = self.escalated()
+        bot = self.bot()
+        self.assertEqual(self.press(bot, f"close:{ticket.ref}", sender=999), "ignored: not the owner")
+        self.assertNotEqual(ticket.status, "solved")
+        self.assertIn(ticket.ref, [r["ticket_ref"] for r in approvals.handed_over(self.store)])
+
+        self.press(bot, f"close:{ticket.ref}")
+        self.assertEqual(ticket.status, "solved")
+        self.assertEqual(self.store.value("SELECT resolved_by FROM lab.tickets WHERE ticket_ref = %s", (ticket.ref,)), "owner")
+        row = self.store.one("SELECT * FROM lab.audit_log WHERE ticket_ref = %s ORDER BY id DESC LIMIT 1", (ticket.ref,))
+        self.assertEqual((row["tool"], row["actor"], row["decision"]), ("ticket.close", "owner", "approved"))
+        self.assertNotIn(ticket.ref, [r["ticket_ref"] for r in approvals.handed_over(self.store)])
+        self.assertTrue(self.press(bot, f"close:{ticket.ref}").startswith("Nothing was done"))
+
+    def test_declining_closes_it_with_a_no(self):
+        person, ticket = self.escalated()
+        self.press(self.bot(), f"decline:{ticket.ref}")
+        self.assertEqual(ticket.status, "solved")
+        self.assertIn("kan inte bevilja", ticket.notes[-1])
+
+    def test_pending_sends_everything_waiting_with_buttons(self):
+        person, ticket = self.escalated()
+        bot = self.bot()
+        bot.handle_update({"message": {"from": {"id": 111}, "text": "/pending"}},
+                          store=self.store, cfg=self.cfg, directory=self.directory, tickets=self.tickets)
+        datas = [b["callback_data"] for m, p in self.sent if "reply_markup" in p
+                 for b in p["reply_markup"]["inline_keyboard"][0]]
+        self.assertIn(f"close:{ticket.ref}", datas)
+
+
 class Listening(AgentTest):
     def test_the_connection_is_kept_open_longer_than_telegram_holds_the_request(self):
         seen = {}

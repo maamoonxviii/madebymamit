@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -65,9 +66,44 @@ class Bot:
             f"{swedish} — ärende #{ticket.ref}\n"
             f"Från: {ticket.requester}\nRubrik: {ticket.title}\n\n"
             f"Sammanfattning: {summary or '-'}\nFörslag: {proposed or '-'}")
-        buttons = ([("Approve / Godkänn", f"ok:{audit_id}"), ("Deny / Avslå", f"no:{audit_id}")]
-                   if kind == "approval" else None)
-        self.say(text, buttons)
+        self.say(text, self._buttons(kind, audit_id, ticket.ref))
+
+    @staticmethod
+    def _buttons(kind: str, audit_id, ticket_ref) -> list[tuple[str, str]]:
+        """Every message about a ticket can be answered from the chat."""
+        if kind == "approval":
+            return [("Approve / Godkänn", f"ok:{audit_id}"), ("Deny / Avslå", f"no:{audit_id}")]
+        return [("Done / Klart", f"close:{ticket_ref}"), ("Decline / Avslå", f"decline:{ticket_ref}")]
+
+    def send_pending(self, store) -> int:
+        """Send every item still waiting for the owner again, each with its buttons."""
+        waiting = approvals.pending(store)
+        handed = approvals.handed_over(store)
+        english_titles = {row["subject"]: row["title"] for row in store.rows(
+            """SELECT e.subject, coalesce(nullif(e.public_data ->> 'title_en', ''), x.title_en) AS title
+               FROM lab.events e LEFT JOIN lab.ticket_english x ON x.ticket_ref = e.subject
+               WHERE e.kind = 'ticket.created'""")}
+        if not waiting and not handed:
+            self.say(both("Nothing is waiting for you.", "Ingenting väntar på dig."))
+            return 0
+        self.say(both(f"Waiting for you: {len(waiting)} approvals and {len(handed)} tickets. "
+                      "Each comes next with its buttons." + (" The 15 oldest are shown." if len(waiting) + len(handed) > 15 else ""),
+                      f"Väntar på dig: {len(waiting)} godkännanden och {len(handed)} ärenden. "
+                      "Vart och ett kommer nu med sina knappar." + (" De 15 äldsta visas." if len(waiting) + len(handed) > 15 else "")))
+        sent = 0
+        for row in waiting[:15]:
+            what = f"{row['tool']} {row['target'] or ''}".strip()
+            self.say(both(f"Approval needed — ticket #{row['ticket_ref']}\n{what}\nReason: {row['detail'] or '-'}",
+                          f"Godkännande krävs — ärende #{row['ticket_ref']}\n{what}\nSkäl: {row['detail'] or '-'}"),
+                     self._buttons("approval", row["id"], row["ticket_ref"]))
+            sent += 1
+        for row in handed[:15 - sent]:
+            ref = row["ticket_ref"]
+            self.say(both(f"Ticket #{ref} from {row['requester']}\n{english_titles.get(ref) or row['title']}",
+                          f"Ärende #{ref} från {row['requester']}\n{row['title']}"),
+                     self._buttons("escalation", None, ref))
+            sent += 1
+        return sent
 
     def _acknowledge(self, press: dict, answer: str) -> None:
         """Stop the button's spinner. Telegram refuses this once the press is some seconds
@@ -97,6 +133,17 @@ class Bot:
                 if self.configured:
                     self._acknowledge(press, answer)
                     self.say(answer)
+                return answer
+            if action in ("close", "decline") and re.fullmatch(r"[A-Za-z0-9-]{1,40}", number):
+                try:
+                    approvals.close(store, tickets, number, "done" if action == "close" else "declined")
+                    answer = ("Closed as done. / Stängt som klart." if action == "close"
+                              else "Declined and closed. / Avslaget och stängt.")
+                except approvals.NotPending as problem:
+                    answer = f"Nothing was done / Inget gjordes: {problem}"
+                if self.configured:
+                    self._acknowledge(press, answer)
+                    self.say(f"Ticket / Ärende #{number}: {answer}")
                 return answer
             if action not in ("ok", "no") or not number.isdigit():
                 return "ignored: unknown button"
@@ -128,6 +175,15 @@ class Bot:
             store.event("lab.resumed", "owner")
             self.say(both("The staff are working again.", "Personalen är igång igen."))
             return "resumed"
+        if text in ("/pending", "/vantar", "/väntar"):
+            self.send_pending(store)
+            return "pending"
+        if text in ("/help", "/start", "/hjalp", "/hjälp"):
+            self.say(both("/pending  everything waiting for you, with buttons\n/status  costs and the approval queue\n"
+                          "/pause  stop the staff\n/resume  start them again",
+                          "/pending  allt som väntar på dig, med knappar\n/status  kostnader och kön\n"
+                          "/pause  stoppa personalen\n/resume  starta dem igen"))
+            return "help"
         if text == "/status":
             waiting = len(approvals.pending(store))
             today, month = store.spent_today(), store.spent_this_month()
@@ -161,6 +217,15 @@ class Bot:
             self.say(text, [("Start / Starta", f"{'hire' if hire else 'leave'}:{event['subject']}")])
             store.event("flow.offered", "approver", str(event["id"]))
         return len(waiting)
+
+    def set_commands(self) -> None:
+        """The menu Telegram shows next to the message box."""
+        self._send("setMyCommands", {"commands": [
+            {"command": "pending", "description": "Everything waiting for you / Allt som väntar på dig"},
+            {"command": "status", "description": "Costs and queue / Kostnader och kö"},
+            {"command": "pause", "description": "Stop the staff / Stoppa personalen"},
+            {"command": "resume", "description": "Start the staff / Starta personalen"},
+            {"command": "help", "description": "What the commands do / Vad kommandona gör"}]})
 
     def poll_once(self, *, store, cfg, directory, tickets, wait_seconds: int = 50) -> int:
         offset = store.value("SELECT (value #>> '{}')::bigint FROM lab.settings WHERE key = 'telegram_offset'") or 0

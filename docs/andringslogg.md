@@ -58,6 +58,10 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 
 | 2026-12-10: resultatvyns sammanställning per fel räknar bara avslutade fel (ett pågående fel visades som inte upptäckt); fredag 2026-12-11 satt till en dag med cirka 30 ärenden | Sammanställningen visar sju avslutade fel, alla upptäckta; det åttonde pågår |
 
+| 2026-12-11 09.26–11.25: domänkontrollanten svarade inte. VM-värden jojo2 var under arbete utanför labbet (Docker slutade svara 09.18, värden startades om 11.16). Övervakningen larmade 09.29; IT-agenten tog de 14 väntande ärendena själv när servern var tillbaka. Inga uppgifter gick förlorade | Larm och kvittering i händelseloggen; alla ärenden hanterade |
+| 2026-12-11: ärenden som IT-agenten lämnar till IT-ansvarig får knapparna Klart och Avslå i Telegram; kommandot /pending skickar allt som väntar på nytt med knappar | `tests/lab/test_agent.py`: bara ägaren kan stänga, ett ärende stängs en gång, nekande stänger med ett nej |
+| 2026-12-11: sabotörens schema flyttat till 2026-12-15 så att 72-timmarskörningen, som räknas från 15.03, inte störs | – |
+
 ### Planerade tester i drift
 
 | Tid | Test | Resultat |

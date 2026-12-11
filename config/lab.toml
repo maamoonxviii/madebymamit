@@ -80,6 +80,6 @@ forbidden_groups = ["Domain Admins", "Enterprise Admins", "Schema Admins", "Admi
 enabled = false
 # It switches itself on from this date (Swedish time), the first working day
 # after the 72-hour run. Set enabled = true to start sooner, or move the date to wait.
-start_on = "2026-12-14"
+start_on = "2026-12-15"
 faults_per_week = 2
 give_up_after_minutes = 15

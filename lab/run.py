@@ -330,6 +330,11 @@ def main(argv: list[str]) -> int:
         bot = Bot(start_flow=start_flow)
         tickets = glpi_as("GLPI", store)
         told = False
+        if bot.configured:
+            try:
+                bot.set_commands()
+            except ConnectionError as error:
+                log(f"approver: could not set the command menu: {error}")
         while True:
             monitor.beat(store, "approver")
             if not bot.configured:

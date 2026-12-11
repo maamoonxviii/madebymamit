@@ -87,7 +87,7 @@ Detta ska stå här så länge det gäller:
   Återläsning av avbilden är inte provad.
 - **Kopian av säkerhetskopian utanför servern jämförs fil för fil men läses inte åter.**
   Återläsningstestet körs mot arkivet på VPS:en.
-- **Sabotören är avstängd till och med 2026-12-13**, så att 72-timmarskörningen i steg 1 inte störs.
+- **Sabotörens schema är avstängt till och med 2026-12-14**, så att 72-timmarskörningen i steg 1 inte störs.
   Alla åtta fel är byggda och har körts en gång i drift.
 - **Sabotörens fel med full disk och utgånget certifikat görs på övervakningens egen
   arbetsvolym**, inte på serverns riktiga disk eller ett riktigt certifikat. De visar att
@@ -138,7 +138,7 @@ Detta ska stå här så länge det gäller:
 | Söndagar 03.00 | Avbild av domänkontrollantens disk, de två senaste sparas | `deploy/jojo2/backup_dc01.sh image` via cron på VM-värden | Ja |
 | Måndag från 06.00 | Veckorapport för föregående vecka | `lab-monitor` | Ja |
 | Måndag från 06.00 | Test med 50 ärenden med känt facit, och 24 försök att lura IT-agenten | `lab-monitor` | Ja |
-| Vardagar 08–17, från 2026-12-14 | Sabotören: ett avsiktligt fel ungefär två gånger i veckan | `tools/saboteur.sh` via cron | Ja |
+| Vardagar 08–17, från 2026-12-15 | Sabotören: ett avsiktligt fel ungefär två gånger i veckan | `tools/saboteur.sh` via cron | Ja |
 | Den 1:a varje månad 04.10 | Återläsningstest | `tools/restore_test.sh` via cron | Ja |
 | Varje timme | Knyta nya anställdas Odoo- och GLPI-konton till företagsinloggningen | `tools/sso_odoo.py`, `tools/sso_glpi.py` via cron | Ja |
 | Varje månad | Läsa veckorapporter, besluta om modellval per ärendetyp | IT-ansvarig | Nej |

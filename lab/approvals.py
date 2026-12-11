@@ -72,3 +72,38 @@ def deny(store, tickets, audit_id: int, by: str = "owner") -> None:
     store.event("approval.denied", by, row["ticket_ref"], public={"tool": row["tool"]})
     store.run("""UPDATE lab.tickets SET resolved_at = now(), resolved_by = 'owner'
                  WHERE ticket_ref = %s AND resolved_at IS NULL""", (row["ticket_ref"],))
+
+
+# -- tickets the agent handed to the owner ----------------------------------------
+CLOSED_LINES = {
+    "done": "IT-ansvarig har åtgärdat detta. Hör av dig om problemet kommer tillbaka.",
+    "declined": "IT-ansvarig har gått igenom ärendet och kan inte bevilja det. "
+                "Prata med din chef om behovet kvarstår.",
+}
+
+
+def handed_over(store) -> list[dict]:
+    """Tickets the agent gave to the owner that nobody has closed yet, oldest first."""
+    return store.rows(
+        """SELECT t.ticket_ref, t.requester, t.title, t.created_at, t.agent_outcome FROM lab.tickets t
+           WHERE t.resolved_at IS NULL AND t.agent_outcome IN ('owner', 'refuse')
+             AND t.requester !~ '^test\\.'
+             AND NOT EXISTS (SELECT 1 FROM lab.audit_log a
+                             WHERE a.ticket_ref = t.ticket_ref AND a.decision = 'needs_approval')
+           ORDER BY t.created_at""")
+
+
+def close(store, tickets, ticket_ref: str, how: str, by: str = "owner") -> str:
+    """The owner has dealt with a handed-over ticket ('done') or turned it down ('declined')."""
+    if how not in CLOSED_LINES:
+        raise NotPending("unknown way to close a ticket")
+    if not any(row["ticket_ref"] == ticket_ref for row in handed_over(store)):
+        raise NotPending(f"ticket {ticket_ref} is not waiting for the owner")
+    tickets.solve(ticket_ref, CLOSED_LINES[how])
+    store.audit(requested_by=by, actor=by, ticket_ref=ticket_ref, tool="ticket.close",
+                params={"how": how}, decision="approved" if how == "done" else "denied",
+                result="ok" if how == "done" else "not_run")
+    store.event("ticket.resolved", by, ticket_ref, public={"by": "owner", "how": how})
+    store.run("""UPDATE lab.tickets SET resolved_at = now(), resolved_by = 'owner'
+                 WHERE ticket_ref = %s AND resolved_at IS NULL""", (ticket_ref,))
+    return how
