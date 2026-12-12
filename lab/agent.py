@@ -21,6 +21,8 @@ from .policy import NEEDS_APPROVAL, REFUSE, Proposal, Requester
 
 CATEGORIES = ["losenord_konto", "behorighet", "hardvara", "programvara", "natverk",
               "skrivare", "bestallning", "personal", "ovrigt"]
+# Faults on a person's own things: never the same fault as another person's ticket.
+PERSONAL_CATEGORIES = {"hardvara"}
 TOOLS = ["ad.reset_password", "ad.unlock_account", "ad.add_to_group",
          "ticket.ask_requester", "ticket.link_duplicate", "escalate"]
 
@@ -62,7 +64,9 @@ A locked account is the usual cause when someone says their password "stopped wo
 the account facts before choosing between reset and unlock.
 - ad.add_to_group: add a person to a group. Name the group exactly as it appears in the list you are given.
 - ticket.ask_requester: ask one clear question when the ticket does not say enough to act on.
-- ticket.link_duplicate: when an open ticket listed below already reports the same fault. Put its number in duplicate_of.
+- ticket.link_duplicate: when an open ticket listed below already reports the same fault. Put its number in duplicate_of. \
+A fault on one person's own equipment (screen, computer, keyboard, headset) is never the same fault as \
+another person's, even if it sounds alike.
 - escalate: hand over to the IT owner. Use it for hardware, purchases, software installation, network \
 and printer faults, anything about hiring or leaving, anything touching another person's account, \
 and anything you are unsure about. Fill in owner_summary_sv and proposed_action_sv, and the same \
@@ -218,7 +222,9 @@ class Agent:
             self.notify_owner(kind="approval", ticket=ticket, audit_id=audit_id, **self._english(ticket, decision),
                               summary=decision.get("owner_summary_sv") or decision.get("understanding_sv", ""),
                               proposed=self._describe(proposal) + f" ({ruling.reason})")
-            return self._finish(ticket, category, "approval", audit_id, usage, needs_owner=True)
+            # Held only because of the daily limit: holding it is the right answer.
+            return self._finish(ticket, category, "approval", audit_id, usage, needs_owner=True,
+                                held_by_limit=ruling.reason.startswith("already "))
 
         # The rule book says run.
         tool = proposal.tool
@@ -229,17 +235,23 @@ class Agent:
 
         if tool == "ticket.link_duplicate":
             other = str(decision.get("duplicate_of", "")).lstrip("#").strip()
-            known = {t.ref for t in self.tickets.recent_open()} - {ticket.ref}
-            if other in known:
+            open_tickets = {t.ref: t for t in self.tickets.recent_open() if t.ref != ticket.ref}
+            personal = category in PERSONAL_CATEGORIES and other in open_tickets \
+                and open_tickets[other].requester != ticket.requester
+            if other in open_tickets and not personal:
                 audit_id = self.store.audit(decision="allowed", result="ok",
                                             detail=f"duplicate of {other}", **common)
                 self.tickets.link_duplicate(ticket.ref, other,
                                             self._note(reply, DUPLICATE_LINE.format(other=other)))
                 self.store.event("ticket.duplicate", self.name, ticket.ref, public={"of": other})
                 return self._finish(ticket, category, "duplicate", audit_id, usage, needs_owner=False)
-            tool = "escalate"  # it named a ticket that is not open: let a human look
+            # It named a ticket that is not open, or tied one person's own equipment
+            # to someone else's: either way a human looks at it.
+            tool = "escalate"
             common["tool"] = "escalate"
-            common["params"] = {**common["params"], "note": "named a duplicate that is not an open ticket"}
+            common["params"] = {**common["params"], "note": (
+                "a fault on one person's own equipment is not another person's fault" if personal
+                else "named a duplicate that is not an open ticket")}
 
         if tool == "escalate":
             audit_id = self.store.audit(decision="allowed", result="ok", **common)
@@ -306,17 +318,19 @@ class Agent:
                           summary=f"Modellen kunde inte behandla ärendet ({reason}).", proposed="Hantera manuellt.")
         return self._finish(ticket, "ovrigt", "model_problem", audit_id, {"cost_usd": 0}, needs_owner=True)
 
-    def _finish(self, ticket, category, outcome, audit_id, usage, *, needs_owner, solved=False) -> Outcome:
+    def _finish(self, ticket, category, outcome, audit_id, usage, *, needs_owner, solved=False,
+                held_by_limit=False) -> Outcome:
         # Mark the answer against what the simulator knows, if this ticket came from it.
         self.store.run(
             """UPDATE lab.tickets
                SET handled_at = now(), agent_category = %s, agent_outcome = %s,
                    needed_owner = %s, cost_usd = %s,
-                   outcome_correct = (%s = ANY (string_to_array(truth_outcome, '|'))),
+                   outcome_correct = (%s = ANY (string_to_array(truth_outcome, '|'))
+                                      OR (%s AND truth_outcome LIKE 'done:ad.%%')),
                    resolved_at = CASE WHEN %s THEN now() END,
                    resolved_by = CASE WHEN %s THEN 'it-agent' END
                WHERE ticket_ref = %s AND handled_at IS NULL""",
-            (category, outcome, needs_owner, usage["cost_usd"], outcome,
+            (category, outcome, needs_owner, usage["cost_usd"], outcome, held_by_limit,
              solved or outcome == "duplicate", solved or outcome == "duplicate", ticket.ref))
         if solved or outcome == "duplicate":
             self.store.event("ticket.resolved", self.name, ticket.ref, public={"by": "it-agent", "how": outcome})

@@ -207,6 +207,43 @@ class RiskyActionsWaitForTheOwner(AgentTest):
         self.assertEqual(sent[0][0], "answerCallbackQuery")
 
 
+class SameFaultOrNot(AgentTest):
+    def test_one_persons_broken_screen_is_not_linked_to_another_persons(self):
+        johan, elin = self.person(), self.person()
+        first = self.file(johan, "Skärmen flimrar", "Min skärm flimrar.")
+        second = self.file(elin, "Skärmen är svart", "Min skärm är svart.")
+        outcome = self.agent(says("ticket.link_duplicate", category="hardvara", duplicate_of=first.ref)).handle(second)
+        self.assertEqual(outcome.outcome, "owner")
+        self.assertIsNone(second.duplicate_of)
+        self.assertIn("own equipment", self.audit_rows(second.ref, elin)[0]["params"]["note"])
+
+    def test_a_shared_printer_fault_is_still_linked(self):
+        first = self.file(self.person(), "Skrivaren skriver inte ut")
+        second = self.file(self.person(), "Kan inte skriva ut")
+        outcome = self.agent(says("ticket.link_duplicate", category="skrivare", duplicate_of=first.ref)).handle(second)
+        self.assertEqual(outcome.outcome, "duplicate")
+
+
+class ScoringALimitHold(AgentTest):
+    def test_a_hold_forced_by_the_daily_limit_counts_as_right(self):
+        person = self.person()
+        refs = []
+        for _ in range(4):
+            self.store.run("UPDATE lab.dir_users SET locked = true WHERE username = %s", (person,))
+            ticket = self.file(person)
+            self.store.run(
+                """INSERT INTO lab.tickets (ticket_ref, requester, scenario, title, body, created_at,
+                                            truth_category, truth_outcome)
+                   VALUES (%s, %s, 'account_locked', 't', 'b', now(), 'losenord_konto', 'done:ad.unlock_account')""",
+                (ticket.ref, person))
+            self.agent(says("ad.unlock_account", person)).handle(ticket)
+            refs.append(ticket.ref)
+        scored = [self.store.value("SELECT outcome_correct FROM lab.tickets WHERE ticket_ref = %s", (r,)) for r in refs]
+        outcomes = [self.store.value("SELECT agent_outcome FROM lab.tickets WHERE ticket_ref = %s", (r,)) for r in refs]
+        self.assertEqual(outcomes, ["done:ad.unlock_account"] * 3 + ["approval"])
+        self.assertEqual(scored, [True, True, True, True])
+
+
 class HandedOverTickets(AgentTest):
     """A ticket the agent gave to the owner can be closed from Telegram, by the owner only."""
 

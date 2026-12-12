@@ -64,6 +64,9 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 
 | 2026-12-11: meddelanden till Telegram försöks upp till tre gånger när förbindelsen bryts | Utlöst av att listan med väntande ärenden avbröts av ett tillfälligt avbrott |
 
+| Förberett 2026-12-12, i drift 2026-12-14 15.10 (efter 72-timmarskörningen): ett fel på en persons egen utrustning kopplas aldrig som dubblett till någon annans ärende; ett ärende som hålls bara av dagsgränsen räknas som rätt, även i efterhand (`db/014`) | `tests/lab/test_agent.py`; testet med 50 ärenden med den nya versionen: 49 av 50, samma som tidigare |
+| 2026-12-12: `tools/deploy_staged.sh` sätter en förberedd version i drift vid en bestämd tid och lägger tillbaka den gamla om baskontrollerna fallerar | Används första gången 2026-12-14 15.10 |
+
 ### Planerade tester i drift
 
 | Tid | Test | Resultat |
