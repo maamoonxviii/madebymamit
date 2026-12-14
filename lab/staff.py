@@ -27,6 +27,27 @@ TICKET_SCHEMA = {
     },
 }
 
+ANSWER_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["answer", "answer_en"],
+    "properties": {
+        "answer": {"type": "string", "description": "The employee's answer to IT, in Swedish."},
+        "answer_en": {"type": "string", "description": "The same answer in plain English, same tone."},
+    },
+}
+
+ANSWER_PROMPT = """\
+You play an employee of a small Swedish company, Madebymam Handel AB, in a simulation. A while ago \
+the employee sent IT a ticket that said too little, and IT asked them to explain. Write the \
+employee's answer, in Swedish, in their own voice: one to four sentences that say what is wrong, \
+following what really happened. Follow their computer skill and habits. Describe only what the \
+person would know. No greetings to a named IT person, no signature, nothing about a simulation.
+"""
+
+# What a vague ticket can turn out to be once the employee explains.
+ANSWERABLE = ["forgot_password", "account_locked", "needs_own_department_access",
+              "hardware_fault", "software_install"]
+ANSWER_AFTER = timedelta(minutes=20)
+
 WRITER_PROMPT = """\
 You write IT support tickets for a simulation of a small Swedish company, Madebymam Handel AB. \
 Each request gives you one fictional employee and something that has happened to them. Write the \
@@ -116,6 +137,7 @@ class Office:
                 self.store.run("UPDATE lab.planned_tickets SET filed = true WHERE id = %s", (plan["id"],))
                 ref = self._file(plan["requester"], self.scenarios[plan["scenario"]], now, plan["fault_id"])
                 filed += [ref] if ref else []
+            self._answer_questions(now)
             self._turnover(now, filed)
             today = now.astimezone(self.zone).date().isoformat()
             per_day = self.cfg["schedule"].get("busy_days", {}).get(today, self.per_day)
@@ -188,6 +210,58 @@ class Office:
                                  "body_en": str(text.get("body_en", "")).strip()[:4000]},
                          private={"scenario": scenario["id"], "fault_id": fault_id,
                                   "cost_usd": usage["cost_usd"]})
+        return ref
+
+    def _answer_questions(self, now: datetime) -> str | None:
+        """The employee answers a question IT asked a while ago, and the ticket goes back to IT.
+
+        One answer per minute at most. The answer decides what the problem really
+        is, and that is what the ticket's second handling is scored against.
+        """
+        row = self.store.one(
+            """SELECT t.* FROM lab.tickets t
+               JOIN lab.staff s ON s.username = t.requester AND s.status = 'active'
+               WHERE t.agent_outcome = 'ask' AND t.resolved_at IS NULL AND t.handled_at <= %s
+                 AND t.requester !~ '^test\\.'
+                 AND NOT EXISTS (SELECT 1 FROM lab.ticket_answers a WHERE a.ticket_ref = t.ticket_ref)
+               ORDER BY t.handled_at LIMIT 1""", (now - ANSWER_AFTER,))
+        if row is None:
+            return None
+        person = self.store.one("SELECT * FROM lab.staff WHERE username = %s", (row["requester"],))
+        if person is None or person["status"] != "active":
+            return None
+        details: dict = {}
+        scenario = self._apply_effect(person, self.scenarios[self.rng.choice(ANSWERABLE)], details)
+        brief = scenario["brief"].format_map(_Blank(details))
+        user = (f"Employee: {person['full_name']}, {person['role']}, department {person['department']}\n"
+                f"Computer skill (1 low to 5 high): {person['it_skill']}\n"
+                f"Habits: {person['habits']}\n\n"
+                f"The ticket they sent: {row['title']}\n{row['body']}\n\n"
+                f"What has really happened: {brief}")
+        try:
+            text, usage = self.model.ask_json(
+                caller=person["username"], purpose="answer_question", model=self.cfg["models"]["staff"],
+                system=ANSWER_PROMPT, user=user, schema=ANSWER_SCHEMA, max_tokens=1000)
+        except ModelProblem:
+            return None
+        answer = str(text.get("answer", "")).strip()[:2000]
+        answer_en = str(text.get("answer_en", "")).strip()[:2000]
+        if not answer:
+            return None
+        ref = row["ticket_ref"]
+        self.tickets.add_note(ref, f"Svar från {person['full_name']}:\n{answer}")
+        self.store.run(
+            """INSERT INTO lab.ticket_answers (ticket_ref, question_outcome_correct, scenario, answer, answer_en)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (ref, row["outcome_correct"], scenario["id"], answer, answer_en))
+        # Back in the queue, and now scored against what the problem really was.
+        self.store.run(
+            """UPDATE lab.tickets SET handled_at = NULL, agent_category = NULL, agent_outcome = NULL,
+                      outcome_correct = NULL, truth_category = %s, truth_outcome = %s
+               WHERE ticket_ref = %s""", (scenario["category"], scenario["truth"], ref))
+        self.store.event("ticket.answered", person["username"], ref,
+                         public={"answer": answer, "answer_en": answer_en},
+                         private={"scenario": scenario["id"], "cost_usd": usage["cost_usd"]})
         return ref
 
     def _apply_effect(self, person: dict, scenario: dict, details: dict) -> dict:

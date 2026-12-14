@@ -163,6 +163,12 @@ class GlpiTickets:
             "requesttypes_id": 1, "entities_id": 0}})
         return str(made["id"])
 
+    def get(self, ref: str) -> Ticket | None:
+        try:
+            return self._to_ticket(self._request("GET", f"/Ticket/{int(ref)}"))
+        except GlpiError:
+            return None
+
     def new_tickets(self) -> list[Ticket]:
         return [self._to_ticket(raw) for raw in self._all() if raw.get("status") == NEW]
 

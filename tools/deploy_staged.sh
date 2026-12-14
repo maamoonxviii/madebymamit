@@ -5,8 +5,8 @@
 #   1. The new version has been copied to /opt/company-lab-next beforehand.
 #   2. The running version is saved to /root/company-lab-before-<time>.
 #   3. The new version is copied over it (nothing is deleted), database
-#      changes in db/ are applied (they are written to be safe to repeat),
-#      and the lab services are rebuilt and restarted.
+#      changes in db/ that have not been applied yet are applied, and the
+#      lab services are rebuilt and restarted.
 #   4. tools/check_base.sh must pass. If it does not, the saved version is put
 #      back and restarted.
 #   5. The owner is told on Telegram, in English and Swedish, what happened.
@@ -30,10 +30,24 @@ restart() {
 
 echo "$(date -Is) saving the running version to $SAVED"
 copy "$LIVE" "$SAVED"
-copy "$NEXT" "$LIVE"
+# Database changes: each file in db/ is applied once. The lab remembers which
+# ones it has; the first time, everything already in the running version counts as done.
 cd "$LIVE"
-for change in $(cd "$NEXT" && ls db/*.sql | sort); do
-    docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d lab < "$change" >/dev/null 2>&1 || true
+sql() { docker compose exec -T postgres psql -q -tA -v ON_ERROR_STOP=1 -U postgres -d lab "$@"; }
+if [ "$(sql -c "SELECT to_regclass('lab.schema_changes') IS NULL")" = t ]; then
+    sql -c "CREATE TABLE lab.schema_changes (file text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+    for change in $(ls db/*.sql); do sql -c "INSERT INTO lab.schema_changes (file) VALUES ('$(basename "$change")')"; done
+fi
+copy "$NEXT" "$LIVE"
+for change in $(ls db/*.sql | sort); do
+    name=$(basename "$change")
+    [ "$(sql -c "SELECT count(*) FROM lab.schema_changes WHERE file = '$name'")" = 0 ] || continue
+    if sql < "$change" >/dev/null; then
+        sql -c "INSERT INTO lab.schema_changes (file) VALUES ('$name')"
+        echo "$(date -Is) applied $name"
+    else
+        echo "$(date -Is) FAILED to apply $name"
+    fi
 done
 restart
 if sh tools/check_base.sh > /tmp/deploy-check.log 2>&1; then

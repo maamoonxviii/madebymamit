@@ -244,6 +244,42 @@ class ScoringALimitHold(AgentTest):
         self.assertEqual(scored, [True, True, True, True])
 
 
+class AfterTheAnswer(AgentTest):
+    def answered(self, person):
+        ticket = self.file(person, "Funkar inte", "Det funkar inte.")
+        self.store.run(
+            """INSERT INTO lab.tickets (ticket_ref, requester, scenario, title, body, created_at,
+                                        truth_category, truth_outcome)
+               VALUES (%s, %s, 'vague', 't', 'b', now(), 'losenord_konto', 'done:ad.reset_password')""",
+            (ticket.ref, "staff." + person.split(".", 1)[1]))
+        self.store.run("""INSERT INTO lab.ticket_answers (ticket_ref, question_outcome_correct, scenario, answer)
+                          VALUES (%s, true, 'forgot_password', 'Jag har glömt mitt lösenord.')""", (ticket.ref,))
+        return ticket
+
+    def test_the_answer_is_shown_to_the_model_as_employee_text(self):
+        person = self.person()
+        ticket = self.answered(person)
+        self.agent(says("ad.reset_password", person)).handle(ticket)
+        sent = self.model.calls[-1]["user"]
+        self.assertIn("Jag har glömt mitt lösenord.", sent)
+        self.assertLess(sent.index("<<<TICKET"), sent.index("Jag har glömt"), "the answer sits inside the data markers")
+        self.assertLess(sent.index("Jag har glömt"), sent.index("TICKET>>>"))
+
+    def test_a_second_question_goes_to_the_owner_instead(self):
+        person = self.person()
+        ticket = self.answered(person)
+        outcome = self.agent(says("ticket.ask_requester", category="ovrigt")).handle(ticket)
+        self.assertEqual(outcome.outcome, "owner")
+        self.assertIn("already asked once", self.audit_rows(ticket.ref, person)[0]["params"]["note"])
+
+    def test_the_answered_ticket_is_in_the_work_queue(self):
+        person = self.person()
+        ticket = self.answered(person)
+        ticket.status = "waiting_requester"
+        handled = [o.ticket_ref for o in self.agent(says("ad.reset_password", person)).work_queue()]
+        self.assertIn(ticket.ref, handled)
+
+
 class HandedOverTickets(AgentTest):
     """A ticket the agent gave to the owner can be closed from Telegram, by the owner only."""
 

@@ -134,6 +134,7 @@ S = sannolikhet, K = konsekvens, R = S × K. "Kvar" är risken efter åtgärd.
 | 6 | Gå igenom koden i tillägget samlSSO eller följ dess säkerhetsmeddelanden | 6 |
 | 5 | Slå på granskning av namnbyten på användarkonton | 2 |
 | 8 | Nämna besöksärenden i webbplatsens integritetstext; bedöma överföringen till USA | 3 |
+| 10 | Byta Odoo-integrationen från XML-RPC till Odoos nya JSON-API innan Odoo 22, där XML-RPC tas bort (Odoo 19 varnar för det i loggen) | 2 |
 
 ## Summary in English
 

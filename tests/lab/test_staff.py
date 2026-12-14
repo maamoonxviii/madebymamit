@@ -158,3 +158,43 @@ class StoppingTheStaff(StaffTest):
             self.assertEqual(self.model.calls, [])
         finally:
             self.store.run("UPDATE lab.settings SET value = 'false' WHERE key = 'paused'")
+
+
+class AnsweringAQuestion(StaffTest):
+    """When IT asks an employee to explain, the employee answers and the ticket goes back to IT."""
+
+    def asked(self, minutes_ago=30):
+        person = PEOPLE[0]["username"]
+        # Earlier tests may have left questions open; this one is made the oldest.
+        self.store.run("UPDATE lab.tickets SET resolved_at = now() WHERE agent_outcome = 'ask' AND resolved_at IS NULL")
+        ref = self.tickets.create(person, "Funkar inte", "Det funkar inte.")
+        self.store.run(
+            """INSERT INTO lab.tickets (ticket_ref, requester, scenario, title, body, created_at, truth_category,
+                                        truth_outcome, handled_at, agent_category, agent_outcome, outcome_correct)
+               VALUES (%s, %s, 'vague', 'Funkar inte', 'Det funkar inte.', now(), 'ovrigt', 'ask',
+                       now() - make_interval(mins => %s), 'ovrigt', 'ask', true)""", (ref, person, minutes_ago))
+        self.tickets.wait_for_requester(ref, "Kan du beskriva problemet?")
+        return person, ref
+
+    def answers(self, **_):
+        return {"answer": "Jag har glömt mitt lösenord.", "answer_en": "I forgot my password."}
+
+    def test_the_employee_answers_after_a_while_and_the_ticket_goes_back_to_it(self):
+        person, ref = self.asked()
+        office = self.office(answer=self.answers)
+        monday_morning = datetime.now(STOCKHOLM)
+        self.assertEqual(office._answer_questions(monday_morning), ref)
+        row = self.store.one("SELECT * FROM lab.tickets WHERE ticket_ref = %s", (ref,))
+        self.assertIsNone(row["handled_at"])
+        self.assertIn(row["truth_outcome"], {"done:ad.reset_password", "done:ad.unlock_account", "done:ad.add_to_group",
+                                             "owner", "approval|owner"})
+        kept = self.store.one("SELECT * FROM lab.ticket_answers WHERE ticket_ref = %s", (ref,))
+        self.assertTrue(kept["question_outcome_correct"])
+        self.assertEqual(kept["answer_en"], "I forgot my password.")
+        self.assertIn("Jag har glömt", self.tickets.items[ref].notes[-1])
+        # Once is enough.
+        self.assertIsNone(office._answer_questions(monday_morning))
+
+    def test_nobody_answers_before_twenty_minutes_have_passed(self):
+        person, ref = self.asked(minutes_ago=5)
+        self.assertIsNone(self.office(answer=self.answers)._answer_questions(datetime.now(STOCKHOLM)))

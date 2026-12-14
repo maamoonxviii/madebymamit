@@ -38,6 +38,9 @@ class MemoryTickets:
         open_ = [t for t in self.items.values() if t.status != "solved"]
         return sorted(open_, key=lambda t: t.created_at, reverse=True)[:limit]
 
+    def get(self, ref: str) -> Ticket | None:
+        return self.items.get(ref)
+
     def add_note(self, ref: str, text: str) -> None:
         self.items[ref].notes.append(text)
 
