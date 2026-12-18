@@ -21,7 +21,7 @@ people, companies or personal data are in it.
 
 ## Status
 
-All five stages are built and their tests have passed. Still running:
+All five stages are built and their tests have passed. The two parts that take time:
 
 - **The long run:** passed on 2026-12-17: 72 hours on weekdays without any change
   or alert, with 45 tickets.
