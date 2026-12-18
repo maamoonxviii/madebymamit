@@ -135,6 +135,10 @@ class Office:
             for plan in self.store.rows(
                     "SELECT * FROM lab.planned_tickets WHERE NOT filed AND due_at <= %s ORDER BY due_at", (now,)):
                 self.store.run("UPDATE lab.planned_tickets SET filed = true WHERE id = %s", (plan["id"],))
+                if plan["fault_id"] and self.store.value(
+                        "SELECT count(*) FROM lab.tickets WHERE fault_id = %s AND resolved_by = 'owner'",
+                        (plan["fault_id"],)):
+                    continue  # IT has already fixed it, so nobody reports it again
                 ref = self._file(plan["requester"], self.scenarios[plan["scenario"]], now, plan["fault_id"])
                 filed += [ref] if ref else []
             self._answer_questions(now)

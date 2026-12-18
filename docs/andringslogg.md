@@ -74,6 +74,10 @@ Nyast överst. Labbmiljö; företaget är fiktivt.
 | Förberett 2026-12-14, i drift 2026-12-17 15.20 (efter veckodagsfönstret): när IT-agenten ställt en fråga svarar personen efter cirka 20 minuter, och ärendet hanteras igen med svaret. Agenten får fråga en gång per ärende; annars går ärendet till IT-ansvarig. Fyra ärenden har väntat på svar sedan 2026-12-11 | `tests/lab/test_staff.py`, `tests/lab/test_agent.py` (101 prov) |
 | Förberett 2026-12-14: `tools/deploy_staged.sh` kör varje databasändring en gång och minns vilka som är gjorda (`lab.schema_changes`) | Den 2026-12-14 kördes alla igen och gav ofarliga felmeddelanden i loggen |
 
+| 2026-12-18: testet med 50 ärenden använder en egen, fast personallista. Det läste tidigare den levande personalregistret: när David Ekman slutade 2026-12-15 vägrade IT-agenten med rätta att hjälpa en före detta anställd i två av testets ärenden, och testet räknade det som fel (sex körningar 2026-12-18 gav 46–47 av 50) | Med den fasta listan: 49 av 50, samma som före avgången |
+| 2026-12-18: ett fel som IT-ansvarig har åtgärdat anmäls inte igen av fler personer. Tidigare kom planerade upprepade anmälningar om en skrivare även efter att den lagats | `tests/lab/test_staff.py` |
+| 2026-12-18: prövat och förkastat: att visa IT-agenten avdelning, ålder och status för andra öppna ärenden, och en regel om delade fel. Båda sänkte resultatet på testet med 50 ärenden; ändringen gjordes inte | – |
+
 ### Planerade tester i drift
 
 | Tid | Test | Resultat |

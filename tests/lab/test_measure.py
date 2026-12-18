@@ -349,3 +349,26 @@ class DisksAndCertificates(unittest.TestCase):
         self.assertEqual(monitor.aged(3, 30, "kopian"), "")
         self.assertEqual(monitor.aged(31.2, 30, "kopian"), "kopian är 31 timmar gammal")
         self.assertEqual(monitor.disk_problem(["/no/such/place"]), "")
+
+
+class TheTestSetStandsStill(LabTest):
+    def test_someone_leaving_the_running_company_does_not_change_the_test(self):
+        from lab import staff
+        person = staff.load_people()[0]
+        staff.seed(self.store, staff.load_people())
+        self.store.run("UPDATE lab.staff SET status = 'left' WHERE username = %s", (person["username"],))
+        seen = {}
+
+        def look(user, **_):
+            seen["user"] = user
+            return {"category": "losenord_konto", "understanding_sv": "x", "tool": "escalate", "target_user": "",
+                    "group": "", "duplicate_of": "", "reply_sv": "Hej!", "owner_summary_sv": "", "proposed_action_sv": "",
+                    "owner_summary_en": "", "proposed_action_en": ""}
+        case = {"id": "t-1", "who": person["username"], "title": "Glömt lösenord", "body": "Hej", "cat": "losenord_konto",
+                "expect": "owner"}
+        try:
+            evalset.run_case(self.store, self.cfg, ScriptedModel(self.store, self.cfg, look), case,
+                             [{**p, "status": "active"} for p in staff.load_people()], prefix="t-fixed-")
+        finally:
+            self.store.run("UPDATE lab.staff SET status = 'active' WHERE username = %s", (person["username"],))
+        self.assertIn("Employment status: active", seen["user"])

@@ -21,12 +21,11 @@ people, companies or personal data are in it.
 
 ## Status
 
-All five stages are built. Two things are still running or waiting:
+All five stages are built and their tests have passed. Still running:
 
-- **The long run:** 72 hours without changes passed on 2026-12-14 (15 tickets,
-  all correct). The 30-ticket part needs a window of weekdays; that window runs
-  from 2026-12-14 15:12 to 2026-12-17 15:12.
-- **The saboteur** (stage 4) switches itself on from 2026-12-15, after that run.
+- **The long run:** passed on 2026-12-17: 72 hours on weekdays without any change
+  or alert, with 45 tickets.
+- **The saboteur** (stage 4) has been breaking things on purpose since 2026-12-18.
 
 `docs/acceptance/stage1.md` and `docs/acceptance/stages2-5.md` list every part, its test, and
 exactly what has and has not been proven. `docs/01-systemkarta-och-forvaltningsplan.md`

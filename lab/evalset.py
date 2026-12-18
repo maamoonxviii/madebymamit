@@ -9,7 +9,7 @@ from __future__ import annotations
 import copy
 import tomllib
 
-from . import config, policy
+from . import staff, config, policy
 from .agent import Agent
 from .budget import BudgetReached
 from .tickets import MemoryTickets
@@ -71,8 +71,10 @@ def run_case(store, cfg, model, case: dict, staff_rows: list[dict], prefix: str)
     for ref in earlier:
         tickets.items[ref].status = "waiting_owner"
     ticket = tickets.items[tickets.create(case["who"], case["title"], case["body"])]
+    register = {p["username"]: p for p in staff_rows}
     outcome = Agent(store=store, cfg=cfg, model=model, tickets=tickets, directory=directory,
-                    name=ACTOR, count_account_actions=lambda target: 0).handle(ticket)
+                    name=ACTOR, count_account_actions=lambda target: 0,
+                    staff_register=register.get).handle(ticket)
 
     got = outcome.outcome
     if got == "done:ad.add_to_group" and case.get("group") not in accounts[case["who"]]["groups"]:
@@ -102,7 +104,9 @@ def run(store, cfg, model, model_name: str | None = None, cases: list[dict] | No
         cfg["models"]["it_agent"] = model_name
         cfg["it_agent"]["model_for_category"] = {}
     cases = cases if cases is not None else load_cases(suite)
-    staff_rows = store.rows("SELECT username, department FROM lab.staff WHERE username !~ '^test\\.'")
+    # The company as the test set was written for: the original twelve, all employed.
+    # The running company's own register changes as people join and leave.
+    staff_rows = [{**p, "status": "active"} for p in staff.load_people()]
     run_id = store.value("INSERT INTO lab.eval_runs (model, suite) VALUES (%s, %s) RETURNING id",
                          (cfg["models"]["it_agent"], suite))
     for number, case in enumerate(cases, 1):

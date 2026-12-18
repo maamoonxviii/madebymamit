@@ -198,3 +198,21 @@ class AnsweringAQuestion(StaffTest):
     def test_nobody_answers_before_twenty_minutes_have_passed(self):
         person, ref = self.asked(minutes_ago=5)
         self.assertIsNone(self.office(answer=self.answers)._answer_questions(datetime.now(STOCKHOLM)))
+
+
+class AFixedFaultIsNotReportedAgain(StaffTest):
+    def test_planned_reports_are_dropped_once_it_has_fixed_the_fault(self):
+        person = PEOPLE[1]["username"]
+        fault = "fixed-" + str(random.randint(0, 10 ** 9))
+        ref = self.tickets.create(person, "Skrivaren", "Skrivaren skriver inte ut.")
+        self.store.run(
+            """INSERT INTO lab.tickets (ticket_ref, requester, scenario, fault_id, title, body, created_at,
+                                        truth_category, truth_outcome, resolved_at, resolved_by)
+               VALUES (%s, %s, 'printer_down', %s, 't', 'b', now(), 'skrivare', 'owner', now(), 'owner')""",
+            (ref, person, fault))
+        self.store.run("""INSERT INTO lab.planned_tickets (due_at, requester, scenario, fault_id)
+                          VALUES (now() - interval '1 minute', %s, 'printer_down', %s)""", (PEOPLE[2]["username"], fault))
+        office = self.office()
+        office.tick(datetime(2026, 12, 21, 10, 0, tzinfo=STOCKHOLM))  # a Monday morning, after the report was due
+        self.assertEqual(self.store.value("SELECT count(*) FROM lab.tickets WHERE fault_id = %s", (fault,)), 1)
+        self.assertTrue(self.store.value("SELECT filed FROM lab.planned_tickets WHERE fault_id = %s", (fault,)))
